@@ -1,11 +1,2 @@
-Clean Energy Developer Vetting Automation
-
-n8n implementation prompt for CLI coding agent.
-Architect: Claude | Implementer: Grok
-
-Define the first automation's inputs, expected behavior, integrations, and owner before adding a workflow.
-
-Project folder: n8n_Automation/clean_energy_developer_vetting_automation
-Conventions: same as Scholarship Tracker and ecoWise Developer Automation
-  (self-hosted n8n via Docker, Google Sheets backend, Code nodes for
-  non-trivial logic, retry + idempotency, changelog on every change).
+Scratch pad for n8n node JSON and test notes. Not the project spec.
+Pass architect mail through grok.md / claude.md.

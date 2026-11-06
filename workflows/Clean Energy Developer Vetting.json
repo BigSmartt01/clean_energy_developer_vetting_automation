@@ -1,0 +1,688 @@
+{
+  "name": "Clean Energy Developer Vetting",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0001",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        400,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0002",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        400,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg' } }];"
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0003",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        400
+      ],
+      "notes": "MIN_CAPACITY_KW is the Stage 3 eligibility threshold. Change it here only."
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Applications",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0004",
+      "name": "Read Applications",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst rows = $input.all();\nfunction isSample(v) {\n  return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE';\n}\nconst pending = rows.filter((item) => {\n  const j = item.json;\n  if (isSample(j.is_sample)) return false;\n  if (!String(j.application_id ?? '').trim()) return false;\n  return String(j.status ?? '').trim() === '';\n});\nconsole.log(`Select Unprocessed: ${pending.length} of ${rows.length} rows have blank status and are not samples`);\nreturn pending.map((item) => ({ json: { ...item.json, MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD } }));"
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0005",
+      "name": "Select Unprocessed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0006",
+      "name": "Loop Over Rows",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1360,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function toFetchable(url) {\n  let m = String(url).match(/docs\\.google\\.com\\/document\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://docs.google.com/document/d/' + m[1] + '/export?format=txt';\n  m = String(url).match(/drive\\.google\\.com\\/file\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://drive.google.com/uc?export=download&id=' + m[1];\n  m = String(url).match(/[?&]id=([a-zA-Z0-9_-]+)/);\n  if (m && /drive\\.google\\.com/.test(url)) return 'https://drive.google.com/uc?export=download&id=' + m[1];\n  return url;\n}\nconst item = $input.first().json;\nconst urls = String(item.doc_urls || '').split(',').map((s) => s.trim()).filter(Boolean);\nif (!urls.length) {\n  return [{ json: { ...item, originalUrl: '', fetchUrl: '', skipDownload: true, docOk: false, docNote: 'no doc_urls provided' } }];\n}\nreturn urls.map((originalUrl) => {\n  const fetchUrl = toFetchable(originalUrl);\n  const skipDownload = !/^https?:\\/\\//i.test(fetchUrl);\n  return {\n    json: {\n      ...item,\n      originalUrl,\n      fetchUrl,\n      skipDownload,\n      docOk: false,\n      docNote: skipDownload ? 'not an http(s) URL' : ''\n    }\n  };\n});"
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0015",
+      "name": "Split Doc URLs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.fetchUrl }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0016",
+      "name": "Download File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1840,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0018",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        300
+      ],
+      "continueOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const packed = $input.first().json;\nconst docs = Array.isArray(packed.docs) ? packed.docs : [packed];\nconst base = docs[0] || packed;\nconst texts = [];\nconst notes = [];\nfor (const j of docs) {\n  const t = String(j.docText || '').trim();\n  if (j.docOk && t.length >= 50) texts.push('SOURCE: ' + (j.originalUrl || 'document') + '\\n' + t);\n  else notes.push((j.originalUrl || 'document') + ': ' + (j.docNote || 'unreadable'));\n}\nconst app = { ...base };\ndelete app.docText;\ndelete app.docOk;\ndelete app.docNote;\ndelete app.fetchUrl;\ndelete app.originalUrl;\ndelete app.skipDownload;\ndelete app.isPdf;\ndelete app.docs;\nconsole.log('Fetch Documents: ' + texts.length + '/' + docs.length + ' readable for ' + app.developer_name);\nreturn [{ json: { ...app, documentText: texts.join('\\n\\n---\\n\\n'), fetchNotes: notes, fetchFailed: texts.length === 0 } }];"
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0007",
+      "name": "Fetch Documents",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.fetchFailed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0008",
+      "name": "Fetch Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1840,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst note = Array.isArray(item.fetchNotes) ? item.fetchNotes.join('; ') : 'documents unreachable';\nreturn [{ json: {\n  ...item,\n  extracted_capacity_kw: 'UNREADABLE',\n  extracted_certifications: 'UNREADABLE',\n  extracted_licensing_status: 'UNREADABLE',\n  extraction_confidence: 0,\n  parseNote: note\n} }];"
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0009",
+      "name": "Unreadable Fallback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "claude-haiku-4-5",
+          "mode": "id"
+        },
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You extract structured facts from clean-energy developer documents. Return valid JSON only, no markdown. Schema: {\"capacity_kw\": number or \"UNREADABLE\", \"capacity_confidence\": number 0-1, \"certifications\": string array or \"UNREADABLE\", \"certifications_confidence\": number 0-1, \"licensing_status\": \"licensed\" | \"unlicensed\" | \"unclear\" | \"UNREADABLE\", \"licensing_confidence\": number 0-1}. Use only evidence in the supplied text. If a field is missing or ambiguous, use UNREADABLE or unclear and a low confidence. Never invent a licence or a capacity figure."
+            },
+            {
+              "role": "user",
+              "content": "=Developer: {{ $json.developer_name }}\nOrganization: {{ $json.organization }}\nStated capacity_kw: {{ $json.capacity_kw }}\nProject type: {{ $json.project_type }}\nFetch notes: {{ JSON.stringify($json.fetchNotes) }}\n\nDocument text:\n{{ $json.documentText }}\n\nReturn the JSON object only."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0010",
+      "name": "Extract Document Fields",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "anthropicApi": {
+          "id": "wagGoxAAxMzSHxoA",
+          "name": "BrewKeg - Claude"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function extractAiText(ai) {\n  if (ai == null) return '';\n  if (typeof ai === 'string') return ai;\n  if (typeof ai.text === 'string' && ai.text.trim()) return ai.text;\n  if (typeof ai.output === 'string' && ai.output.trim()) return ai.output;\n  if (typeof ai.content === 'string' && ai.content.trim()) return ai.content;\n  if (Array.isArray(ai.content)) {\n    return ai.content.map((p) => {\n      if (typeof p === 'string') return p;\n      return p.text || p.content || '';\n    }).join('\\n');\n  }\n  if (ai.message) return extractAiText(ai.message);\n  if (ai.response) return extractAiText(ai.response);\n  if (Array.isArray(ai.messages) && ai.messages.length) return extractAiText(ai.messages[ai.messages.length - 1]);\n  return '';\n}\nconst prev = $('Fetch Documents').first().json;\nconst ai = $input.first().json;\nlet parsed = {};\nif (ai && (ai.capacity_kw != null || ai.licensing_status != null || ai.certifications != null)) {\n  parsed = ai;\n} else {\n  let raw = extractAiText(ai);\n  raw = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\n  try {\n    const start = raw.indexOf('{');\n    const end = raw.lastIndexOf('}');\n    parsed = JSON.parse(start >= 0 ? raw.slice(start, end + 1) : raw);\n  } catch (err) {\n    parsed = {};\n  }\n}\nfunction clamp(n) {\n  const x = Number(n);\n  if (!Number.isFinite(x)) return 0;\n  return Math.min(1, Math.max(0, x));\n}\nfunction fieldOrUnreadable(value) {\n  if (value == null || value === '') return 'UNREADABLE';\n  if (Array.isArray(value)) return value.length ? value.join(', ') : 'UNREADABLE';\n  return value;\n}\nconst capacity = fieldOrUnreadable(parsed.capacity_kw);\nconst certs = fieldOrUnreadable(parsed.certifications);\nconst license = fieldOrUnreadable(parsed.licensing_status);\nconst c1 = parsed.capacity_kw == null || parsed.capacity_kw === 'UNREADABLE' ? 0 : clamp(parsed.capacity_confidence);\nconst c2 = parsed.certifications == null || parsed.certifications === 'UNREADABLE' ? 0 : clamp(parsed.certifications_confidence);\nconst c3 = parsed.licensing_status == null || parsed.licensing_status === 'UNREADABLE' ? 0 : clamp(parsed.licensing_confidence);\nconst extraction_confidence = Math.min(c1, c2, c3);\nconst parseOk = parsed.capacity_kw != null || parsed.licensing_status != null || parsed.certifications != null;\nreturn [{ json: {\n  ...prev,\n  extracted_capacity_kw: capacity,\n  extracted_certifications: certs,\n  extracted_licensing_status: license,\n  extraction_confidence,\n  parseNote: parseOk ? '' : 'AI output was not valid JSON'\n} }];"
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0011",
+      "name": "Parse Extraction",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function toNumberOrNull(value) {\n  if (value == null || value === '') return null;\n  if (typeof value === 'number' && Number.isFinite(value)) return value;\n  const s = String(value).replace(/,/g, '').replace(/\\s*kW\\s*$/i, '').trim();\n  if (!s || /^unreadable$/i.test(s)) return null;\n  const n = Number(s);\n  return Number.isFinite(n) ? n : null;\n}\nfunction isUnreadable(value) {\n  return String(value ?? '').trim().toUpperCase() === 'UNREADABLE';\n}\nfunction clampConfidence(value) {\n  const n = Number(value);\n  if (!Number.isFinite(n)) return 0;\n  if (n < 0) return 0;\n  if (n > 1) return 1;\n  return n;\n}\nconst item = $input.first().json;\nconst minKw = Number(item.MIN_CAPACITY_KW);\nconst reviewBelow = Number(item.CONFIDENCE_REVIEW_THRESHOLD);\nconst capacityRaw = item.extracted_capacity_kw;\nconst certsRaw = item.extracted_certifications;\nconst licenseRaw = String(item.extracted_licensing_status || '').trim().toLowerCase();\nconst confidence = clampConfidence(item.extraction_confidence);\nconst failReasons = [];\nconst reviewReasons = [];\nconst anyUnreadable = isUnreadable(capacityRaw) || isUnreadable(certsRaw) || isUnreadable(item.extracted_licensing_status);\nif (anyUnreadable) reviewReasons.push('one or more extracted fields are UNREADABLE');\nconst capacity = toNumberOrNull(capacityRaw);\nif (!isUnreadable(capacityRaw) && capacity == null) reviewReasons.push('extracted_capacity_kw is not a number');\nelse if (capacity != null && capacity < minKw) failReasons.push('capacity ' + capacity + 'kW below ' + minKw + 'kW minimum');\nif (licenseRaw === 'unlicensed') failReasons.push('licensing_status is unlicensed');\nelse if (licenseRaw === 'unclear' || licenseRaw === '') reviewReasons.push('licensing_status is unclear');\nelse if (licenseRaw !== 'licensed' && !isUnreadable(item.extracted_licensing_status)) reviewReasons.push('licensing_status \\'' + licenseRaw + '\\' is not a known value');\nif (confidence < reviewBelow) reviewReasons.push('extraction_confidence ' + confidence + ' below ' + reviewBelow + ' threshold');\nif (item.parseNote) reviewReasons.push(String(item.parseNote));\nlet eligibility_result;\nlet eligibility_reason;\nif (failReasons.length) {\n  eligibility_result = 'Fail';\n  eligibility_reason = failReasons.concat(reviewReasons).join('; ');\n} else if (reviewReasons.length) {\n  eligibility_result = 'Needs Review';\n  eligibility_reason = reviewReasons.join('; ');\n} else {\n  eligibility_result = 'Pass';\n  eligibility_reason = 'capacity ' + capacity + 'kW meets ' + minKw + 'kW minimum, licensed, confidence ' + confidence + ' at or above ' + reviewBelow;\n}\nreturn [{ json: { ...item, eligibility_result, eligibility_reason, status: 'Pending Review' } }];"
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0012",
+      "name": "Eligibility Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Applications",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "application_id": "={{ $json.application_id }}",
+            "extracted_capacity_kw": "={{ $json.extracted_capacity_kw }}",
+            "extracted_certifications": "={{ $json.extracted_certifications }}",
+            "extracted_licensing_status": "={{ $json.extracted_licensing_status }}",
+            "extraction_confidence": "={{ $json.extraction_confidence }}",
+            "eligibility_result": "={{ $json.eligibility_result }}",
+            "eligibility_reason": "={{ $json.eligibility_reason }}",
+            "status": "Pending Review"
+          },
+          "matchingColumns": [
+            "application_id"
+          ],
+          "schema": [
+            {
+              "id": "application_id",
+              "displayName": "application_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "extracted_capacity_kw",
+              "displayName": "extracted_capacity_kw",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "extracted_certifications",
+              "displayName": "extracted_certifications",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "extracted_licensing_status",
+              "displayName": "extracted_licensing_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "extraction_confidence",
+              "displayName": "extraction_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "eligibility_result",
+              "displayName": "eligibility_result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "eligibility_reason",
+              "displayName": "eligibility_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0013",
+      "name": "Update Application Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2800,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      },
+      "notes": "status is hardcoded to Pending Review. Never write Approved or Rejected in this phase."
+    },
+    {
+      "parameters": {
+        "jsCode": "const split = $('Split Doc URLs').item.json;\nconst item = $input.first();\nlet text = String(item.json.text ?? item.json.data ?? item.json.extractedText ?? '').replace(/\\s+/g, ' ').trim();\nlet note = '';\nif (text.length < 50) {\n  try {\n    if (item.binary && item.binary.data) {\n      const buf = await this.helpers.getBinaryDataBuffer(0, 'data');\n      const raw = buf.toString('utf8');\n      if (!raw.startsWith('%PDF')) {\n        text = raw.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n      } else {\n        note = 'PDF text layer empty or extract failed';\n      }\n    }\n  } catch (err) {\n    note = String(err.message || err);\n  }\n}\nconst ok = text.length >= 50;\nreturn [{ json: { ...split, docText: ok ? text.slice(0, 12000) : '', docOk: ok, docNote: ok ? '' : (note || (text ? 'text under 50 characters' : 'empty body')) } }];"
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0019",
+      "name": "Normalize Doc Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "docs",
+        "options": {}
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0023",
+      "name": "Aggregate Docs",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0014",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3040,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Applications": {
+      "main": [
+        [
+          {
+            "node": "Select Unprocessed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Unprocessed": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Rows": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Split Doc URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Doc URLs": {
+      "main": [
+        [
+          {
+            "node": "Download File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download File": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Normalize Doc Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Documents": {
+      "main": [
+        [
+          {
+            "node": "Fetch Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Failed?": {
+      "main": [
+        [
+          {
+            "node": "Unreadable Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Document Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unreadable Fallback": {
+      "main": [
+        [
+          {
+            "node": "Eligibility Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Document Fields": {
+      "main": [
+        [
+          {
+            "node": "Parse Extraction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Extraction": {
+      "main": [
+        [
+          {
+            "node": "Eligibility Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eligibility Filter": {
+      "main": [
+        [
+          {
+            "node": "Update Application Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Application Row": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Doc Text": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Docs": {
+      "main": [
+        [
+          {
+            "node": "Fetch Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "tags": []
+}

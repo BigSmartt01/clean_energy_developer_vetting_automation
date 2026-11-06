@@ -6,13 +6,14 @@ Build stages 1-3 only: Intake -> AI Document Extraction -> Rule-Based Eligibilit
 Do not build risk scoring, audit log, approval gate, or notifications yet (future phases).
 
 ## Sheet
-Google Sheet name: "Clean Energy Developer Vetting Tracker"
-Tabs:
-- "Applications" (main tracker)
-- "Audit Log" (create the tab now, leave empty, future phase writes to it)
+Google Sheet (already created, do not recreate):
+https://docs.google.com/spreadsheets/d/1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg/edit
+Tabs (already built, with headers and data validation dropdowns in place):
+- "Applications" (main tracker) — row 2 holds a sample row, delete it before real use
+- "Audit Log" — headers only, future phase writes to it
 
 ## Applications tab columns
-developer_name, organization, project_type, capacity_kw, region,
+developer_name, developer_email, organization, project_type, capacity_kw, region,
 doc_urls (raw, plain text, comma-separated),
 extracted_capacity_kw, extracted_certifications, extracted_licensing_status,
 extraction_confidence (0-1 float, lowest of the three extracted-field confidences),
@@ -22,8 +23,10 @@ status (always "Pending Review" at end of phase 1, no other value allowed yet)
 
 ## Stage 1: Intake
 - Trigger: Google Form submission -> appends a row to Applications with developer_name,
-  organization, project_type, capacity_kw, region, doc_urls filled in by the form;
+  developer_email, organization, project_type, capacity_kw, region, doc_urls filled in by the form;
   all extracted_/eligibility_/status columns start blank.
+- Every form question has response validation (email format, number > 0 for capacity,
+  min length for name/org, http(s) URL in document links, required dropdowns).
 
 ## Stage 2: AI Document Extraction
 - For each new row (status blank), fetch each URL in doc_urls.

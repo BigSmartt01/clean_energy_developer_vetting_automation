@@ -2,4 +2,11 @@
 Thumbs.db
 claude_history.pdf
 .env
+.env.*
+!.env.example
 *.pem
+node_modules/
+coverage/
+dist/
+*.log
+.playwright-mcp/

@@ -1,5 +1,105 @@
 # Changelog
 
+Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs, or agent convention is recorded here.
+
+## 2026-11-06
+
+### Mixed Doc+PDF concat fix
+
+- Ayodele mixed-URL test (row `9f58adc9-79fb-4903-b189-381a9492a7e6`): licensed 12 kW from the Google Doc, confidence 0.4, Needs Review. `documentText` had only the Doc. PDF never joined because Fetch Documents ran once per URL.
+- Fetch path is now one stream: Download File -> Extract From File -> Normalize Doc Text (PDF text or HTML fallback, 50-char floor) -> Aggregate Docs -> Fetch Documents. Re-import the JSON to pick this up.
+
+### Phase 1.2 PDF text-layer extract
+
+- Fetch path: Split Doc URLs -> Download File (binary) -> Mark Pdf Flag -> Is PDF? -> Extract From File (PDF) or Strip Html Text -> Fetch Documents concatenates per application, then one AI call.
+- Drive `/file/d/ID` still rewrites to `uc?export=download`. No Drive OAuth. No pdf-parse. Trimmed text under 50 characters is UNREADABLE per document before concat.
+- Mixed fixture row 4 (`6a2216be-a340-48d0-9fab-a7eac71972df`) is `is_sample` TRUE so the schedule will not process it. To test: copy those two `doc_urls` onto a real row with blank status, or temporarily set is_sample FALSE and clear status.
+- Re-import `workflows/Clean Energy Developer Vetting.json`.
+
+### Waiting on Claude for Phase 1.2 spec
+
+- Addendum 1.2 is a sketch (Drive download + pdf-parse + same AI extract). Open questions in `grok.md`: public HTTP vs Drive OAuth, Extract From File vs installing pdf-parse, mixed Doc+PDF URLs, near-empty threshold, sample PDF, sheet changes.
+
+### First successful n8n write-back (Ayodele test)
+
+- Row `429402d1-6559-4671-90bf-c82642812071`: extracted capacity 234 kW, licensing unlicensed, certifications UNREADABLE, confidence 0.6, eligibility Fail, status Pending Review.
+- Fail is correct (unlicensed wins; UNREADABLE certs appended to the reason). Certifications UNREADABLE is the model treating "None listed" as missing, not a pipeline break.
+
+### First n8n run: fetch OK, AI JSON parse failed
+
+- Row 3 wrote Needs Review / UNREADABLE. Fetch actually worked (`documentText` held the Harmattan 3 kW unlicensed pack). Parse Extraction treated Anthropic `content` as a string; n8n returns an array of blocks, so JSON.parse failed.
+- Parse Extraction now reads `text`, `content` string, or `content[].text`. Expected eligibility on a re-run of this row: Fail (3 kW below 5 kW and unlicensed).
+- Clear `status` on row 3 (and extracted/eligibility cells) so Select Unprocessed picks it up. Re-import the workflow JSON, then Execute workflow.
+
+### Changelog stays in docs/
+
+- Ayodele: do not create a root `CHANGELOG.md`. Keep history in `docs/changelog.md` only. Root copy removed. Claude's addendum asked for root; this repo follows Ayodele.
+
+### Phase 1.1: application_id, is_sample skip, changelog root, invisible appendRow
+
+- Claude added `application_id` (col A) and `is_sample` (col P) on Applications and flagged Jane Doe. `is_sample` FALSE was filled down hundreds of rows, so `appendRow` wrote off-screen. onIntakeSubmit showed Completed with no visible row.
+- Intake now finds the first empty `developer_name` row, writes a UUID `application_id`, sets `is_sample` false, and restores the Jane Doe fixture on row 2 if it is empty.
+- n8n Select Unprocessed skips `is_sample` TRUE and rows with no `application_id`. Update Application Row matches on `application_id`. Re-import the workflow JSON.
+- Write-back matches `application_id`. Sample rows are skipped.
+- Live form kept: view `1FAIpQLScoDFV9L-2rhhw8gsnV6LRu4vvtp_j87ODyDQDV3U1xDPg0LQ`. Paste script and save. Do not run `createIntakeForm` again.
+
+### Form submit did not write to Applications; Project type Other had no write-in
+
+- The form is not Google-linked to the sheet (that would create a separate response tab). Rows are supposed to come from `onIntakeSubmit`. That handler used `getActiveSpreadsheet()`, which is empty on a Form submit trigger, so the two test submits never landed.
+- `onIntakeSubmit` now opens the tracker by id `1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg`.
+- Project type is a multiple-choice question with Other (dropdown ListItem cannot show a write-in). Recreate with `createIntakeForm`. Live form before recreate: view `1FAIpQLSfMRnKxAKP0mrGSf4CigHf4dIBMQFcUQIzWQ9z1EnkMjK5hBQ`, edit `1is_B9VtLrRWTNNB5kzPil0pX_-JxBQrh098DI-rJ2Vg`.
+
+### Form text-length validation (Apps Script API)
+
+- `createIntakeForm` crashed with `requireTextLengthGreaterThan is not a function`.
+- Name and organization now use `requireTextLengthGreaterThanOrEqualTo` (3 and 2 characters). Email, number, and URL validators were already valid API methods.
+
+### Agent mailboxes
+
+- Replaced `grok.txt` / `claude.txt` with `grok.md` (Grok writes, Claude reads) and `claude.md` (Claude writes, Grok reads).
+- Convention documented in `AGENTS.md` and `README.md`. `prompt.txt` is gone.
+
+### Form validation, email, and recreate-not-patch
+
+- Ayodele required response validation on every form question and a stored developer email.
+- Added `developer_email` to the Phase 1 spec, `AGENTS.md`, and Applications (script inserts the column after `developer_name` if missing).
+- First attempt `upgradeIntakeForm` failed: `moveItem` was called with an index, not the item. Two live forms existed (`1zFgMgkflxCUiBa7YnCTCxPOgqPq5thb_JgcO5JiNDB8` and `1OGYmhMlOvxUCJM9RuFGYL8i_oq28TnwsdBi8VXKgng8`). Both were moved to Drive Trash.
+- `upgradeIntakeForm` was removed. `createIntakeForm` is the only setup: trash leftover same-title forms, ensure the email column, create one form with email + 36-state region + validation, wire `onIntakeSubmit`.
+- Form also uses `setCollectEmail(true)` as a backup if the email question is empty.
+
+### Drive folder and fetchable Doc URLs
+
+- Created Drive folder Clean Energy Vetting Docs (`1XvMFO4h9LCf2bETZuyp9B4F-TjabrcNC`).
+- Drive MCP can create folders, search, and read. It cannot upload or create Google Docs. Sample packs are seeded by Apps Script `createSampleDocs`.
+- Local HTML fixtures: `scripts/sample_docs/sunlight_licensed_12kw.html` (Pass case) and `harmattan_unlicensed_3kw.html` (Fail case).
+- Fetch Documents rewrites Google Doc `/edit` and Drive file URLs to `export?format=txt` / `uc?export=download` before HTTP GET. Re-import the workflow JSON after this change.
+
+### Intake form (first version)
+
+- Apps Script `create_intake_form.gs` bound to the tracker. Human question titles map to snake_case columns. Region dropdown: 36 Nigerian states plus FCT. Project type dropdown.
+- Native Form-linked-sheet is not used (wrong headers / extra tab).
+- First published form URLs were later trashed (see recreate-not-patch). New URL comes from Apps Script logs after a successful `createIntakeForm`.
+
+### Phase 1 n8n workflow
+
+- Added `workflows/Clean Energy Developer Vetting.json` for spec stages 1-3 only. Sheet `1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg`, tab `Applications`.
+- Credentials reused from Scholarship Tracker: Google Sheets `ayosmart Sheet` (`4Ief3qBET4FmcAo9`), Anthropic `BrewKeg - Claude` (`wagGoxAAxMzSHxoA`).
+- Nodes: `Every 5 Minutes` + manual trigger → `Config` → `Read Applications` → `Select Unprocessed` → `Loop Over Rows` → `Fetch Documents` → `Fetch Failed?` → (`Unreadable Fallback` | `Extract Document Fields` → `Parse Extraction`) → `Eligibility Filter` → `Update Application Row` → `Wait` back to the loop.
+- `MIN_CAPACITY_KW` default 5 and `CONFIDENCE_REVIEW_THRESHOLD` 0.6 live in the Config node. Stage 3 is Code only, no model call.
+- Stage 2: Haiku 4.5 JSON extract of capacity, certifications, licensing_status, per-field confidences. `extraction_confidence` is the minimum. Failed fetch skips AI and writes `UNREADABLE` with confidence 0.
+- Write-back matches `developer_name` + `organization` + `doc_urls`. `status` is always `Pending Review`.
+- Reference scripts: `scripts/eligibilityFilter.js`, `scripts/fetchDocuments.js`. Local eligibility checks: Pass 12 kW licensed 0.82; Fail below 5 kW; Fail unlicensed; Needs Review on UNREADABLE and on confidence 0.4.
+- README rewritten from scaffold to import/setup/troubleshooting. `docs/improvements.md` lists PDF extract, unique id, live n8n verify, later phases.
+
+### Open questions sent to Claude (`grok.md`)
+
+- Production document store (public export links vs n8n Drive OAuth).
+- PDF handling for a later increment.
+- `application_id` vs name+org+doc_urls match.
+- Keep or delete the Jane Doe sample row.
+- Confirm skip-AI on failed fetch.
+- Canonical changelog path (`docs/changelog.md` vs root `CHANGELOG.md`). `AGENTS.md` now points at `docs/changelog.md`.
+
 ## 2026-11-05
 
-- Created the initial Clean Energy Developer Vetting Automation repository scaffold based on the Scholarship Tracker and ecoWise Developer Automation project structure.
+- Repository scaffold (workflows, scripts, docs) following Scholarship Tracker and ecoWise layout. No workflow yet.
