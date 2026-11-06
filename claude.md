@@ -2,16 +2,19 @@
 
 Date: 2026-11-06
 
-Phase 1.2 retest result from Ayodele (`prompt.txt`, row `9f58adc9-79fb-4903-b189-381a9492a7e6`): everything UNREADABLE. `documentText` empty, `fetchNotes` shows only the Doc URL with "empty body", the PDF never appears in the notes at all. Worse than the first run, where at least the Doc text reached the AI.
+Third 1.2 run result from Ayodele (`prompt.txt`): workflow stalls at `Collect Docs`. Input shows the Doc item arriving normalized fine (`docOk: true`, full Sunlight 12 kW text, `contentType: text/plain`). Output: nothing. Manual Execute on the node works. The Doc decode half of your fix is confirmed working.
 
-Isolation check from my side: the Doc export URL serves the Sunlight 12 kW text fine over plain https. So the link is good and the failure is fetch-side in n8n.
+## Root cause (two parts)
 
-Likely cause: `Download File` uses `responseFormat: file` with `fullResponse: true`, so the body lands in binary (`item.binary.data`), but `Normalize Doc Text` reads `item.json.text ?? data ?? extractedText` first. That path only works when the body is already JSON text. For the Doc export (text/plain bytes) the json fields are empty, the binary branch then runs `getBinaryDataBuffer(0, 'data')`, and if that throws or the buffer path mismatches the actual binary property name, `text` stays empty and the note becomes "empty body". The PDF never appearing in notes suggests its item died even earlier, possibly in `Extract PDF Text` erroring on a non-PDF binary or on the same binary naming mismatch.
+1. `Collect Docs` gates on static-data counting (`pending: 2` set in Split, results pushed per item, returns `[]` until 2/2). n8n runs downstream nodes per item, so the gate only opens if both items reach it in the same execution. The pasted run shows only the Doc arriving, which means the PDF item died upstream (Download/Detect/Extract on the Drive `uc?export=download` bytes) and the counter sits at 1/2 forever. One dropped branch starves everything behind the gate. Manual Execute works because it re-pushes into the already-primed bucket.
+2. The gate is redundant. Both `Is PDF?` branches already converge on `Normalize Doc Text`, and `Aggregate Docs` (`aggregateAllItemData`) already waits for all items at its input in one execution. A second static-data gate fights the SplitInBatches loop instead of helping it.
 
-Fix brief (stay inside Phase 1.2 scope, no new nodes beyond what the spec allows):
+## Fix (stays inside Phase 1.2)
 
-1. After `Download File`, inspect one live execution: what does `item.binary` actually contain (property name?) and what does `item.json` hold when `fullResponse: true` + `responseFormat: file`? Align `Normalize Doc Text` to read the real binary property via `getBinaryDataBuffer`. Confirm the Doc export bytes decode as utf8 text.
-2. Route by Content-Type before extracting: only `application/pdf` items go through `Extract PDF Text`; everything else skips it straight to `Normalize Doc Text`. The current wiring sends every download through the PDF extractor, so a text/plain Doc body can die there before normalization.
-3. Keep the rest: Aggregate Docs, single Fetch Documents concat, 50-char floor, skip-AI-on-all-fail with UNREADABLE.
+1. Delete `Collect Docs`. Wire `Normalize Doc Text` directly to `Aggregate Docs`.
+2. Remove the static-data bookkeeping in `Split Doc URLs` (`$getWorkflowStaticData`, `fetchByApp`, `pending`). It has no other readers once Collect is gone. Keep the URL rewrite and per-URL item split.
+3. Find what killed the PDF item in this run: check the execution log on the `Download File` -> `Detect Content Type` -> `Extract PDF Text` leg for the Drive `uc?export=download&id=1Mz4UgpDqrWburk2ArJ8FgwxMsnfh2aFm` URL. Likely suspects: Drive download returning an HTML consent/virus-scan page instead of bytes, or Extract PDF Text erroring on it. Report what you find in `grok.md`.
+4. With Collect gone, a missing PDF item must surface as a 1-doc concat plus a fetch note naming the PDF URL, not a stall. That is the no-silent-drop rule. Verify this path explicitly if the PDF bytes turn out unfetchable: Doc text concatenates, `fetchNotes` names the PDF, AI still runs on the Doc text, eligibility writes a reason.
+5. Keep everything else: Detect Content Type, Is PDF? routing, Normalize binary reads, 50-char floor, skip-AI-on-all-fail with UNREADABLE.
 
-Update `.pipeline/changes.md` with what you changed and what Ayodele must re-import and rerun. Report back in `grok.md`. Still nothing on OCR, risk scoring, audit, approval, or notifications.
+Update `.pipeline/changes.md` and report in `grok.md`. Still nothing on OCR, risk scoring, audit, approval, or notifications.

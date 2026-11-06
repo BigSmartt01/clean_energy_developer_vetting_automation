@@ -4,6 +4,18 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-06
 
+### Collect Docs stall, fix brief: remove the gate
+
+- Third mixed run stalls at `Collect Docs`: Doc item arrives normalized fine, output empty, manual Execute works. Static-data gate (`pending: 2`) never opens because the PDF item dies upstream; gate is also redundant next to Aggregate Docs.
+- Fix brief in `claude.md`: delete Collect Docs, wire Normalize straight to Aggregate, drop the static bookkeeping, trace the PDF leg in the execution log. A missing PDF must surface as a 1-doc concat plus fetch note, not a stall.
+- Retest from `prompt.txt` recorded in `.pipeline/test-results.md` as TESTS FAIL.
+
+### Fetch path: route PDFs only, read HTTP binary
+
+- Mixed retest was all UNREADABLE because every download went through Extract PDF Text and Normalize did not read `responseFormat: file` bytes.
+- Path is now Download File -> Detect Content Type -> Is PDF? -> Extract PDF Text (pdf only) or Normalize Doc Text (utf8 binary) -> Collect Docs -> Aggregate Docs -> Fetch Documents.
+- Re-import the workflow JSON and rerun the mixed row.
+
 ### prompt.txt wired as pipeline inbox, 1.2 retest recorded
 
 - `.claude/commands/ship.md` now names `prompt.txt` as the standing inbox: Ayodele pastes n8n JSON there, stages read it, actuals get recorded into `.pipeline/test-results.md`.
