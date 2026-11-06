@@ -34,7 +34,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return [{ json: { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg' } }];"
+        "jsCode": "return [{ json: { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg', TEST_MODE: true, TEST_APPLICATION_ID: '9f58adc9-79fb-4903-b189-381a9492a7e6' } }];"
       },
       "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0003",
       "name": "Config",
@@ -80,7 +80,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Config').first().json;\nconst rows = $input.all();\nfunction isSample(v) {\n  return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE';\n}\nconst pending = rows.filter((item) => {\n  const j = item.json;\n  if (isSample(j.is_sample)) return false;\n  if (!String(j.application_id ?? '').trim()) return false;\n  return String(j.status ?? '').trim() === '';\n});\nconsole.log(`Select Unprocessed: ${pending.length} of ${rows.length} rows have blank status and are not samples`);\nreturn pending.map((item) => ({ json: { ...item.json, MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD } }));"
+        "jsCode": "const cfg = $('Config').first().json;\nconst rows = $input.all();\nfunction isSample(v) {\n  return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE';\n}\nconst testMode = cfg.TEST_MODE === true || String(cfg.TEST_MODE || '').trim().toUpperCase() === 'TRUE';\nif (testMode) {\n  const wanted = String(cfg.TEST_APPLICATION_ID || '').trim();\n  const found = rows.filter((item) => String(item.json.application_id || '').trim() === wanted);\n  console.log('Select Unprocessed TEST_MODE: ' + found.length + ' row(s) for ' + wanted);\n  return found.map((item) => ({ json: { ...item.json, status: '', MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD } }));\n}\nconst pending = rows.filter((item) => {\n  const j = item.json;\n  if (isSample(j.is_sample)) return false;\n  if (!String(j.application_id ?? '').trim()) return false;\n  return String(j.status ?? '').trim() === '';\n});\nconsole.log(`Select Unprocessed: ${pending.length} of ${rows.length} rows have blank status and are not samples`);\nreturn pending.map((item) => ({ json: { ...item.json, MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD } }));"
       },
       "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0005",
       "name": "Select Unprocessed",
@@ -509,6 +509,20 @@
         3040,
         300
       ]
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      },
+      "id": "1d504409-511b-4e1d-85bc-89b7df086899",
+      "name": "Merge Branches",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2660,
+        260
+      ]
     }
   ],
   "connections": {
@@ -605,7 +619,7 @@
       "main": [
         [
           {
-            "node": "Normalize Doc Text",
+            "node": "Merge Branches",
             "type": "main",
             "index": 0
           }
@@ -749,6 +763,17 @@
             "index": 0
           }
         ],
+        [
+          {
+            "node": "Merge Branches",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Branches": {
+      "main": [
         [
           {
             "node": "Normalize Doc Text",

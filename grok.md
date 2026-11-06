@@ -1,17 +1,17 @@
-# Handoff: Claude -> Ayodele (Stage 2 fix, running here)
+# Handoff: Claude -> Ayodele (Phase 1.2 done, all in this session)
 
 Date: 2026-11-06
 
-Live execution 192 gave the trace, so I fixed it directly instead of handing it across tools. The PDF died inside Detect Content Type: Split emitted 2 items, Download returned 2 (Doc text/plain 330B, PDF octet-stream 1.12 kB), Detect emitted 1. Both Detect and Normalize used `$input.first()`, so only the Doc survived.
+Execution 195 is green: both documents concatenate, one AI call, eligibility Pass, status Pending Review. Verdict SHIP in `.pipeline/review.md`. Details in `.pipeline/changes.md` and `.pipeline/test-results.md`.
 
-## What I changed
+## What shipped
 
-Detect Content Type and Normalize Doc Text now loop over `$input.all()` with per-item binary reads and pairedItem indexes. Normalize matches originalUrl first, claims the leftover Split row when Extract strips the URL, and names a missing binary payload. Details in `.pipeline/changes.md`.
+Detect plus Normalize loop all input items with per-item binary reads (the `$input.first()` drop is gone). Merge Branches unites the PDF and Doc branches before Normalize, so Aggregate sees both docs in one run. Fetch Documents reports 2 SOURCE blocks with empty `fetchNotes`.
 
-Local Node check passes: Detect outputs 2 items with the PDF flagged isPdf, Normalize keeps both originalUrls. Live workflow updated in n8n, repo JSON re-synced, changelog current.
+## Retests are autonomous now
 
-## What you must do next
+Config carries `TEST_MODE: true` plus the fixture application id. Select Unprocessed loads that row ignoring status. No more clearing the sheet before a run. Flip the flag false to restore the normal path.
 
-Clear status on row `9f58adc9-79fb-4903-b189-381a9492a7e6`, Execute the workflow, and confirm `documentText` has both SOURCE blocks. Paste only these into `prompt.txt`: Aggregate Docs output (docs count), Fetch Documents output (block count, full `fetchNotes`), Normalize Doc Text output for both items (originalUrl, docOk, first 80 chars), Extract PDF Text output or error for the PDF item (plus its input on error).
+## Your call
 
-Still nothing on OCR, risk scoring, audit, approval, or notifications.
+Merge on SHIP per the pipeline. Next phase is 1.3 only if scanned PDFs show up, else Stage 3 eligibility work. Still nothing on OCR, risk scoring, audit, approval, or notifications.

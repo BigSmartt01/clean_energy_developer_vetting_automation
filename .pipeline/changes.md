@@ -2,27 +2,33 @@
 
 ## What changed (this turn)
 
-Root cause from live execution 192: Split 2 items out, Download 2 items out (Doc text/plain 330B, PDF octet-stream 1.12 kB), Detect 1 item out. The PDF died inside Detect Content Type, never reaching Extract, Normalize, or Aggregate. Fetch Documents then reported it as missing from fetch path.
+Two fixes, both live in n8n with the repo JSON re-synced.
 
-1. Detect Content Type: was `$input.first()` with binary index 0. Now loops `$input.all()`, reads `getBinaryDataBuffer(i, prop)` per item, merges the matching Split Doc URLs row by index, and returns every item with its binary and pairedItem.
-2. Normalize Doc Text: was `$input.first()` with `$('Split Doc URLs').item`. Now loops all inputs, matches `originalUrl` against the Split rows, claims the unclaimed Split row when Extract PDF Text strips the URL, and reports `binary payload missing at Normalize (Detect saw N bytes)` when binary is gone instead of writing empty body.
-3. The octet-stream PDF legitimately flagged isPdf through the Drive-file fallback already in the node, so the Is PDF branch routes it to Extract PDF Text.
+1. PDF single-item drop: Detect Content Type and Normalize Doc Text used `$input.first()` with binary index 0, so the PDF died at Detect. Both now loop `$input.all()` with per-item binary reads and keep the matching Split Doc URLs row. Local Node check passed.
+2. Branch double-run: after fix 1, Normalize and Aggregate ran once per Is PDF branch, so Fetch Documents still held 1 SOURCE. New Merge Branches node (mode append, 2 inputs): Extract PDF Text feeds input 0, Is PDF false feeds input 1, Merge feeds Normalize once with both items.
 
-## Local check
+## Test evidence (execution 195, manual, success, 2026-11-06 22:22 UTC)
 
-Node logic run under Node 24 with simulated execution 192 inputs: Detect outputs 2 items (PDF isPdf true with byte length), Normalize keeps both originalUrls (Doc docOk true, PDF honestly UNREADABLE as `PDF bytes with no extracted text layer` when only magic bytes arrive). Check script in temp, not committed.
+- Split 2 items, Download 2 items, Detect 2 items (Doc 330B isPdf false, PDF 1119B isPdf true).
+- Extract PDF Text: real SAMPLE text (Project Capacity 15 kW, Licensing Status Licensed).
+- Merge 2 items, Normalize 2 items (PDF originalUrl restored via leftover-row fallback, docOk true), Aggregate docs count 2.
+- Fetch Documents: SOURCES 2, `fetchNotes` empty.
+- One AI call, extraction capacity 15, licensed, confidence 0.7, eligibility Pass with reason, status Pending Review. Single write-back.
+
+## Retest path (no more status clearing)
+
+- Config carries `TEST_MODE: true` and `TEST_APPLICATION_ID: 9f58adc9-79fb-4903-b189-381a9492a7e6`. When true, Select Unprocessed loads that application ignoring status. Set false to restore the normal blank-status path.
+- A second Manual Trigger was rejected by n8n (one per workflow). No Drive MCP: n8n credentials plus public links cover Sheets and Drive.
 
 ## Files touched
 
-- `workflows/Clean Energy Developer Vetting.json` (re-import not needed, applied live in n8n; repo copy matches)
+- `workflows/Clean Energy Developer Vetting.json` (re-synced with live node id and position)
 - `docs/changelog.md`
 - `.pipeline/changes.md`
+- `.pipeline/test-results.md`
+- `.pipeline/review.md`
 - `grok.md`
 
 ## Config
 
-Unchanged. `MIN_CAPACITY_KW` stays 5, review threshold stays 0.6. No node added, no connection changed, no Docker or library change. Still no OCR, risk scoring, audit, approval, or notifications.
-
-## What Ayodele must do next
-
-Clear status on row `9f58adc9-79fb-4903-b189-381a9492a7e6`, Execute the workflow, and confirm `documentText` has both the Doc and PDF SOURCE blocks. Paste only these into `prompt.txt`: Aggregate Docs output (docs count), Fetch Documents output (`documentText` block count, full `fetchNotes`), Normalize Doc Text output for both items (originalUrl, docOk, first 80 chars of docText), and Extract PDF Text output or error for the PDF item. If the PDF item errors in Extract, paste its input too.
+`MIN_CAPACITY_KW` 5, review threshold 0.6, TEST_MODE true for the fixture row. No node besides Merge added, no connection besides the merge edges changed, no OAuth, no Docker change. Still no OCR, risk scoring, audit, approval, or notifications.

@@ -4,7 +4,14 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-06
 
-### Sixth turn: PDF single-item drop fixed in Detect and Normalize
+### Sixth turn: both SOURCE blocks concatenated, test trigger added
+
+- Execution 195 is green end to end: Detect 2 items (Doc 330B, PDF 1119B isPdf true), Extract PDF Text returns the SAMPLE text (15 kW, licensed), Merge Branches unites both branches, Aggregate holds 2 docs, Fetch Documents has 2 SOURCE blocks with empty `fetchNotes`.
+- One AI call on the combined text. Extraction: capacity 15, licensed, confidence 0.7, eligibility Pass with reason, status Pending Review. Single write-back, no double execution this run.
+- New graph edge: Is PDF true goes to Extract PDF Text, Is PDF false goes to Merge Branches input 1, Extract goes to Merge Branches input 0, Merge goes to Normalize. Repo JSON re-synced with live node id and position.
+- Retests are autonomous now: Config carries `TEST_MODE` plus `TEST_APPLICATION_ID`. When true, Select Unprocessed loads that row ignoring status, so nobody clears the sheet. Live TEST_MODE is ON for the fixture row. Normal schedule path unchanged when the flag is false.
+- Note: n8n allows one Manual Trigger per workflow, so a second test trigger was rejected. No Drive MCP needed: n8n credentials plus public links cover Sheets and Drive for this project.
+- Still nothing on OCR, risk scoring, audit, approval, or notifications.
 
 - Execution 192 showed the drop: Split 2 items, Download 2 items (Doc text/plain 330B, PDF octet-stream 1.12 kB), Detect 1 item out. The PDF never reached Extract, Normalize, or Aggregate.
 - Root cause was `$input.first()` in Detect Content Type and Normalize Doc Text. Detect kept only the first item and read only binary index 0. Normalize did the same and re-stamped the wrong Split row.
