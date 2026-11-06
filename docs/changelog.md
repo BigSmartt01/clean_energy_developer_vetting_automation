@@ -4,6 +4,12 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-06
 
+### Fifth run: reviewer verdict NEEDS WORK, home pickup note
+
+- Extraction green: capacity 12, licensed, 0.9, Pass with reason. Missing PDF honestly flagged in `fetchNotes`.
+- Reviewer: NEEDS WORK. Spec item 3 (both documents concatenated) unmet; one open item is the PDF leg trace. Next is Stage 2 with the per-node list in `grok.md`.
+- `docs/home_pickup.md` added: pull order, Phase 1.2 status, Grok CLI paste line, Playwright MCP note.
+
 ### Silent PDF drop flagged; extraction prompt tightened
 
 - Fetch Documents now lists every `doc_urls` entry. A URL that never reaches Aggregate gets `missing from fetch path` in `fetchNotes` instead of vanishing.
