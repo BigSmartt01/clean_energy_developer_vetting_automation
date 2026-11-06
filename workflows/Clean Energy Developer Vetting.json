@@ -106,7 +106,7 @@
     },
     {
       "parameters": {
-        "jsCode": "function toFetchable(url) {\n  let m = String(url).match(/docs\\.google\\.com\\/document\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://docs.google.com/document/d/' + m[1] + '/export?format=txt';\n  m = String(url).match(/drive\\.google\\.com\\/file\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://drive.google.com/uc?export=download&id=' + m[1];\n  m = String(url).match(/[?&]id=([a-zA-Z0-9_-]+)/);\n  if (m && /drive\\.google\\.com/.test(url)) return 'https://drive.google.com/uc?export=download&id=' + m[1];\n  return url;\n}\nconst item = $input.first().json;\nconst urls = String(item.doc_urls || '').split(',').map((s) => s.trim()).filter(Boolean);\nif (!urls.length) {\n  return [{ json: { ...item, originalUrl: '', fetchUrl: '', skipDownload: true, docOk: false, docNote: 'no doc_urls provided' } }];\n}\nreturn urls.map((originalUrl) => {\n  const fetchUrl = toFetchable(originalUrl);\n  const skipDownload = !/^https?:\\/\\//i.test(fetchUrl);\n  return {\n    json: {\n      ...item,\n      originalUrl,\n      fetchUrl,\n      skipDownload,\n      docOk: false,\n      docNote: skipDownload ? 'not an http(s) URL' : ''\n    }\n  };\n});"
+        "jsCode": "function toFetchable(url) {\n  let m = String(url).match(/docs\\.google\\.com\\/document\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://docs.google.com/document/d/' + m[1] + '/export?format=txt';\n  m = String(url).match(/drive\\.google\\.com\\/file\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';\n  m = String(url).match(/drive\\.usercontent\\.google\\.com\\/download\\?id=([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';\n  m = String(url).match(/[?&]id=([a-zA-Z0-9_-]+)/);\n  if (m && /drive\\.google/.test(url)) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';\n  return url;\n}\nconst item = $input.first().json;\nconst urls = String(item.doc_urls || '').split(',').map((s) => s.trim()).filter(Boolean);\nif (!urls.length) {\n  return [{ json: { ...item, originalUrl: '', fetchUrl: '', skipDownload: true, docOk: false, docNote: 'no doc_urls provided' } }];\n}\nreturn urls.map((originalUrl) => {\n  const fetchUrl = toFetchable(originalUrl);\n  const skipDownload = !/^https?:\\/\\//i.test(fetchUrl);\n  return {\n    json: {\n      ...item,\n      originalUrl,\n      fetchUrl,\n      skipDownload,\n      docOk: false,\n      docNote: skipDownload ? 'not an http(s) URL' : ''\n    }\n  };\n});"
       },
       "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0015",
       "name": "Split Doc URLs",
@@ -126,7 +126,14 @@
             "response": {
               "fullResponse": true,
               "neverError": true,
-              "responseFormat": "file"
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": true,
+              "maxRedirects": 5
             }
           }
         }
@@ -148,6 +155,7 @@
     {
       "parameters": {
         "operation": "pdf",
+        "binaryPropertyName": "data",
         "options": {}
       },
       "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0018",
@@ -155,8 +163,8 @@
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1,
       "position": [
-        2080,
-        300
+        2560,
+        220
       ],
       "continueOnFail": true,
       "alwaysOutputData": true
@@ -170,7 +178,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2800,
+        3520,
         300
       ]
     },
@@ -415,14 +423,14 @@
     },
     {
       "parameters": {
-        "jsCode": "const split = $('Split Doc URLs').item.json;\nconst item = $input.first();\nlet text = String(item.json.text ?? item.json.data ?? item.json.extractedText ?? '').replace(/\\s+/g, ' ').trim();\nlet note = '';\nif (text.length < 50) {\n  try {\n    if (item.binary && item.binary.data) {\n      const buf = await this.helpers.getBinaryDataBuffer(0, 'data');\n      const raw = buf.toString('utf8');\n      if (!raw.startsWith('%PDF')) {\n        text = raw.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n      } else {\n        note = 'PDF text layer empty or extract failed';\n      }\n    }\n  } catch (err) {\n    note = String(err.message || err);\n  }\n}\nconst ok = text.length >= 50;\nreturn [{ json: { ...split, docText: ok ? text.slice(0, 12000) : '', docOk: ok, docNote: ok ? '' : (note || (text ? 'text under 50 characters' : 'empty body')) } }];"
+        "jsCode": "function stripHtml(s) {\n  return String(s || '').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n}\nconst split = $('Split Doc URLs').item.json;\nconst item = $input.first();\nconst json = item.json;\nlet text = '';\nconst extracted = json.text ?? json.extractedText;\nif (typeof extracted === 'string') text = extracted.replace(/\\s+/g, ' ').trim();\nlet note = '';\nif (text.length < 50 && item.binary) {\n  const keys = Object.keys(item.binary);\n  for (const key of keys) {\n    try {\n      const buf = await this.helpers.getBinaryDataBuffer(0, key);\n      const raw = buf.toString('utf8');\n      if (raw.startsWith('%PDF')) {\n        note = 'PDF bytes with no extracted text layer';\n        continue;\n      }\n      const stripped = stripHtml(raw);\n      if (stripped.length > text.length) text = stripped;\n    } catch (err) {\n      note = String(err.message || err);\n    }\n  }\n}\nif (text.length < 50 && typeof json.body === 'string') {\n  const stripped = stripHtml(json.body);\n  if (stripped.length > text.length) text = stripped;\n}\nconst ok = text.length >= 50;\nreturn [{ json: { ...split, originalUrl: json.originalUrl || split.originalUrl, docText: ok ? text.slice(0, 12000) : '', docOk: ok, docNote: ok ? '' : (note || (text ? 'text under 50 characters' : 'empty body')), contentType: json.contentType || '', isPdf: !!json.isPdf } }];"
       },
       "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0019",
       "name": "Normalize Doc Text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2320,
+        2800,
         300
       ]
     },
@@ -437,7 +445,53 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        2560,
+        3280,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst json = { ...item.json };\nconst headers = json.headers || {};\nconst ct = String(headers['content-type'] || headers['Content-Type'] || json.contentType || '').toLowerCase();\nlet mime = '';\nlet magic = '';\nconst src = item.binary || {};\nconst keys = Object.keys(src);\njson._binaryKeys = keys;\nconst prop = keys.includes('data') ? 'data' : keys[0];\nconst binary = { ...src };\nif (prop && !binary.data) binary.data = src[prop];\nif (binary.data) mime = String(binary.data.mimeType || '').toLowerCase();\nif (prop) {\n  try {\n    const buf = await this.helpers.getBinaryDataBuffer(0, prop);\n    magic = buf.slice(0, 5).toString('utf8');\n    json._byteLength = buf.length;\n  } catch (err) {\n    json._binaryError = String(err.message || err);\n  }\n}\njson.contentType = ct;\njson.binaryMime = mime;\njson.isPdf = ct.includes('pdf') || mime.includes('pdf') || magic.startsWith('%PDF');\nreturn [{ json, binary: keys.length ? binary : item.binary }];"
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0022",
+      "name": "Detect Content Type",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isPdf }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0017",
+      "name": "Is PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2320,
         300
       ]
     },
@@ -538,7 +592,7 @@
       "main": [
         [
           {
-            "node": "Extract PDF Text",
+            "node": "Detect Content Type",
             "type": "main",
             "index": 0
           }
@@ -667,6 +721,35 @@
         [
           {
             "node": "Fetch Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Content Type": {
+      "main": [
+        [
+          {
+            "node": "Is PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is PDF?": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize Doc Text",
             "type": "main",
             "index": 0
           }

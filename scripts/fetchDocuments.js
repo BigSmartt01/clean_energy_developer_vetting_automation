@@ -6,9 +6,9 @@ function toFetchable(url) {
   let m = String(url).match(/docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]+)/);
   if (m) return 'https://docs.google.com/document/d/' + m[1] + '/export?format=txt';
   m = String(url).match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (m) return 'https://drive.google.com/uc?export=download&id=' + m[1];
+  if (m) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';
   m = String(url).match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (m && /drive\.google\.com/.test(url)) return 'https://drive.google.com/uc?export=download&id=' + m[1];
+  if (m && /drive\.google/.test(url)) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';
   return url;
 }
 
