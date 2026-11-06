@@ -2,23 +2,27 @@
 
 Date: 2026-11-06
 
-Collect Docs stall fixed per `claude.md`. Details in `.pipeline/changes.md`.
+Fourth-run issues addressed. Details in `.pipeline/changes.md`.
 
-## Stall
-Collect waited for `pending: 2`. Only the Doc reached it (`docOk: true`, text/plain). Returning `[]` blocked the whole row. Manual Execute worked on leftover static data.
+## PDF silent drop
+Fetch Documents now reconciles against the full `doc_urls` list. If the PDF item never reaches Aggregate, `fetchNotes` must include:
+`https://drive.google.com/file/d/1Mz4UgpDqrWburk2ArJ8FgwxMsnfh2aFm/view: missing from fetch path (no item reached Aggregate)`
+Download File and Extract PDF Text now use `onError: continueRegularOutput` so error items should still flow.
 
-## What I removed
-- `Collect Docs` node
-- `$getWorkflowStaticData` / `fetchByApp` in Split Doc URLs
+## Extraction (Doc text alone)
+`parseNote` was empty, so Parse Extraction did get JSON. Certifications matched the Doc. Capacity UNREADABLE and licensing unclear were the **model**, not a parse drop. Prompt tightened: explicit "Installed capacity: 12 kW" and "Licensing status: licensed" must be extracted with confidence >= 0.7.
 
-Normalize Doc Text now goes to Aggregate Docs. A missing PDF can no longer stall the Doc.
+## Ayodele: what to paste into prompt.txt after re-import + Execute
 
-## PDF leg (probed from here)
-`https://drive.google.com/uc?export=download&id=1Mz4UgpDqrWburk2ArJ8FgwxMsnfh2aFm` redirects to `https://drive.usercontent.google.com/download?id=1Mz4UgpDqrWburk2ArJ8FgwxMsnfh2aFm&export=download`. That URL returns `application/octet-stream` (PDF bytes). I cannot see the n8n execution log. Likely n8n did not follow the redirect and never produced a PDF item.
+Do not paste only Update Application Row. For this mixed row, copy **JSON input and output** from these nodes, in this order:
 
-Rewrite now uses the usercontent download URL. Download File follows redirects (max 5). Extract PDF Text stays `continueOnFail`.
+1. **Split Doc URLs** — output only. Expect **2 items** (Doc URL + Drive PDF URL). If output is 1 item, stop here and paste that.
+2. **Download File** — output of **both** items. For each: `originalUrl`, HTTP status if present, whether `binary` exists, binary mime / size if shown.
+3. **Detect Content Type** — output of **both** items: `isPdf`, `contentType`, `binaryMime`, `_byteLength`, `_binaryKeys`, `downloadError` if any.
+4. **Extract PDF Text** — only if an item went this way. Output JSON (and whether `text` is present). If the node is red, paste the error plus its **input**.
+5. **Normalize Doc Text** — output of **both** items: `originalUrl`, `docOk`, `docNote`, `docText` length (first 80 chars is enough).
+6. **Aggregate Docs** — output: how many objects in `docs`.
+7. **Fetch Documents** — output: `documentText` (confirm 1 vs 2 SOURCE blocks) and full `fetchNotes`.
+8. **Extract Document Fields** — **output only** (raw model JSON / `content` / `text`). This tells us if the prompt fix worked.
 
-## Ayodele
-Re-import the workflow JSON, clear status on the mixed row, Execute. The run should finish. Two SOURCE blocks if the PDF extracts; otherwise Doc text plus a fetch note naming the PDF URL, AI still on the Doc.
-
-No OCR, risk, audit, approval, or notifications.
+If the run stops before Update, paste the node that is red: its input, its output, and the output of the node immediately before it.

@@ -2,38 +2,30 @@
 
 ## What changed (this turn)
 
-Third run stalled at `Collect Docs`. Input was the Doc item already normalized (`docOk: true`, Sunlight 12 kW text, `contentType: text/plain`). Output empty. Manual Execute on the node worked.
+Fourth run finished. Doc SOURCE only, `fetchNotes` empty (PDF silent), capacity UNREADABLE, licensing unclear, confidence 0, empty `parseNote`.
 
-Cause: Collect gated on static-data `pending: 2`. Only the Doc reached it (PDF died upstream), so it returned `[]` forever. That hid the PDF failure and blocked the Doc.
-
-Fix:
-
-1. Deleted `Collect Docs`. `Normalize Doc Text` goes straight to `Aggregate Docs`.
-2. Removed `$getWorkflowStaticData` / `fetchByApp` from `Split Doc URLs`. Split still rewrites URLs and emits one item per URL.
-3. Drive files now fetch `https://drive.usercontent.google.com/download?id=ID&export=download` (the binary endpoint). `uc?export=download` redirects there; this host served `application/octet-stream` when probed. Download File follows redirects (max 5). Extract PDF Text still `continueOnFail`.
-4. If the PDF item still dies, Aggregate keeps the Doc: concat 1 source, `fetchNotes` names the failed URL, AI still runs on the Doc. No stall.
-
-Kept: Detect Content Type, Is PDF? routing, Normalize binary reads, 50-char floor, skip-AI-on-all-fail.
+1. Silent drop: Fetch Documents now walks every comma-separated `doc_urls` value. Any URL not present on an Aggregate item is noted as `missing from fetch path (no item reached Aggregate)`. Failed items that do arrive get `url: reason`.
+2. Download File and Extract PDF Text: `onError: continueRegularOutput` plus existing continueOnFail. Detect/Normalize always keep `originalUrl`. Drive HTML interstitial (virus scan) is a fetch note, not a SOURCE block.
+3. Extraction: empty parseNote means Parse got JSON. Certifications came from the Doc; capacity/licensing were the model's UNREADABLE/unclear. System prompt now requires extracting explicit kW figures and licensed/unlicensed phrases with confidence >= 0.7.
 
 ## Files touched
 
 - `workflows/Clean Energy Developer Vetting.json` (re-import required)
-- `scripts/fetchDocuments.js` (Drive rewrite URL)
 - `docs/changelog.md`
 - `.pipeline/changes.md`
 - `grok.md`
 
 ## Config
 
-Unchanged. `MIN_CAPACITY_KW` 5 and confidence review 0.6 in Config.
+Unchanged.
 
 ## Failures reversed
 
-- Collect Docs stall (1/2 items, empty output).
-- Drive `uc?export=download` likely HTML/redirect instead of PDF bytes; rewrite now hits usercontent download.
+- PDF URL disappearing with empty fetchNotes.
+- Over-cautious extract on explicit Doc sentences (prompt only; confirm with Extract Document Fields output).
 
 ## What Ayodele must do next
 
-1. Re-import `workflows/Clean Energy Developer Vetting.json`.
-2. Clear `status` on mixed row `9f58adc9-79fb-4903-b189-381a9492a7e6` and Execute.
-3. Expect the run to finish. Best case: two `SOURCE:` blocks. If the PDF is still unreadable: Doc text present, `fetchNotes` names the PDF URL, AI runs, status `Pending Review`.
+Re-import the JSON, clear status on row `9f58adc9-79fb-4903-b189-381a9492a7e6`, Execute.
+
+Paste into `prompt.txt` the nodes listed in `grok.md` (not only Update Application Row).

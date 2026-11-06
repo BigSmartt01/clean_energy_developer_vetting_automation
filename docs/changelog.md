@@ -4,6 +4,12 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-06
 
+### Silent PDF drop flagged; extraction prompt tightened
+
+- Fetch Documents now lists every `doc_urls` entry. A URL that never reaches Aggregate gets `missing from fetch path` in `fetchNotes` instead of vanishing.
+- Download File and Extract PDF Text use `onError: continueRegularOutput`. Normalize records HTTP/Drive interstitial errors. Drive HTML virus-scan pages are UNREADABLE, not SOURCE text.
+- Extraction prompt: explicit "Installed capacity: N kW" and "licensed" in the text must be extracted, not UNREADABLE/unclear. parseNote was empty on the fourth run, so JSON parsed; the model was over-cautious. Re-import and rerun.
+
 ### Fourth run: stall gone, PDF still silent, extraction suspect
 
 - `655bcff` (Collect Docs removal) committed. Run finishes end to end, Doc SOURCE block present, `fetchNotes` empty.
