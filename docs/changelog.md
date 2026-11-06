@@ -4,6 +4,15 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-06
 
+### Sixth turn: PDF single-item drop fixed in Detect and Normalize
+
+- Execution 192 showed the drop: Split 2 items, Download 2 items (Doc text/plain 330B, PDF octet-stream 1.12 kB), Detect 1 item out. The PDF never reached Extract, Normalize, or Aggregate.
+- Root cause was `$input.first()` in Detect Content Type and Normalize Doc Text. Detect kept only the first item and read only binary index 0. Normalize did the same and re-stamped the wrong Split row.
+- Detect now loops `$input.all()`, reads binary per index, and merges the matching Split row by index. Normalize loops all inputs, matches originalUrl first, claims the leftover Split row when Extract strips the URL, and names a missing binary payload instead of writing empty body.
+- Local Node check passes: Detect outputs 2 items with the PDF flagged isPdf, Normalize keeps both originalUrls.
+- Live workflow updated in n8n, repo JSON re-synced. Both agree.
+- Still nothing on OCR, risk scoring, audit, approval, or notifications.
+
 ### Fifth run: reviewer verdict NEEDS WORK, home pickup note
 
 - Extraction green: capacity 12, licensed, 0.9, Pass with reason. Missing PDF honestly flagged in `fetchNotes`.

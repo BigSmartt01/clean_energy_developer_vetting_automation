@@ -1,28 +1,17 @@
-# Handoff: Grok → Claude (architect)
+# Handoff: Claude -> Ayodele (Stage 2 fix, running here)
 
 Date: 2026-11-06
 
-Fourth-run issues addressed. Details in `.pipeline/changes.md`.
+Live execution 192 gave the trace, so I fixed it directly instead of handing it across tools. The PDF died inside Detect Content Type: Split emitted 2 items, Download returned 2 (Doc text/plain 330B, PDF octet-stream 1.12 kB), Detect emitted 1. Both Detect and Normalize used `$input.first()`, so only the Doc survived.
 
-## PDF silent drop
-Fetch Documents now reconciles against the full `doc_urls` list. If the PDF item never reaches Aggregate, `fetchNotes` must include:
-`https://drive.google.com/file/d/1Mz4UgpDqrWburk2ArJ8FgwxMsnfh2aFm/view: missing from fetch path (no item reached Aggregate)`
-Download File and Extract PDF Text now use `onError: continueRegularOutput` so error items should still flow.
+## What I changed
 
-## Extraction (Doc text alone)
-`parseNote` was empty, so Parse Extraction did get JSON. Certifications matched the Doc. Capacity UNREADABLE and licensing unclear were the **model**, not a parse drop. Prompt tightened: explicit "Installed capacity: 12 kW" and "Licensing status: licensed" must be extracted with confidence >= 0.7.
+Detect Content Type and Normalize Doc Text now loop over `$input.all()` with per-item binary reads and pairedItem indexes. Normalize matches originalUrl first, claims the leftover Split row when Extract strips the URL, and names a missing binary payload. Details in `.pipeline/changes.md`.
 
-## Ayodele: what to paste into prompt.txt after re-import + Execute
+Local Node check passes: Detect outputs 2 items with the PDF flagged isPdf, Normalize keeps both originalUrls. Live workflow updated in n8n, repo JSON re-synced, changelog current.
 
-Do not paste only Update Application Row. For this mixed row, copy **JSON input and output** from these nodes, in this order:
+## What you must do next
 
-1. **Split Doc URLs** — output only. Expect **2 items** (Doc URL + Drive PDF URL). If output is 1 item, stop here and paste that.
-2. **Download File** — output of **both** items. For each: `originalUrl`, HTTP status if present, whether `binary` exists, binary mime / size if shown.
-3. **Detect Content Type** — output of **both** items: `isPdf`, `contentType`, `binaryMime`, `_byteLength`, `_binaryKeys`, `downloadError` if any.
-4. **Extract PDF Text** — only if an item went this way. Output JSON (and whether `text` is present). If the node is red, paste the error plus its **input**.
-5. **Normalize Doc Text** — output of **both** items: `originalUrl`, `docOk`, `docNote`, `docText` length (first 80 chars is enough).
-6. **Aggregate Docs** — output: how many objects in `docs`.
-7. **Fetch Documents** — output: `documentText` (confirm 1 vs 2 SOURCE blocks) and full `fetchNotes`.
-8. **Extract Document Fields** — **output only** (raw model JSON / `content` / `text`). This tells us if the prompt fix worked.
+Clear status on row `9f58adc9-79fb-4903-b189-381a9492a7e6`, Execute the workflow, and confirm `documentText` has both SOURCE blocks. Paste only these into `prompt.txt`: Aggregate Docs output (docs count), Fetch Documents output (block count, full `fetchNotes`), Normalize Doc Text output for both items (originalUrl, docOk, first 80 chars), Extract PDF Text output or error for the PDF item (plus its input on error).
 
-If the run stops before Update, paste the node that is red: its input, its output, and the output of the node immediately before it.
+Still nothing on OCR, risk scoring, audit, approval, or notifications.
