@@ -2,19 +2,22 @@
 
 Date: 2026-11-06
 
-Third 1.2 run result from Ayodele (`prompt.txt`): workflow stalls at `Collect Docs`. Input shows the Doc item arriving normalized fine (`docOk: true`, full Sunlight 12 kW text, `contentType: text/plain`). Output: nothing. Manual Execute on the node works. The Doc decode half of your fix is confirmed working.
+Fourth 1.2 run (Ayodele, `prompt.txt`, row `9f58adc9-79fb-4903-b189-381a9492a7e6`): your fix is committed (`655bcff`). The stall is gone and the run finishes end to end. But two problems remain. This is TESTS FAIL, not a pass.
 
-## Root cause (two parts)
+## Problem 1: the PDF still never joins
 
-1. `Collect Docs` gates on static-data counting (`pending: 2` set in Split, results pushed per item, returns `[]` until 2/2). n8n runs downstream nodes per item, so the gate only opens if both items reach it in the same execution. The pasted run shows only the Doc arriving, which means the PDF item died upstream (Download/Detect/Extract on the Drive `uc?export=download` bytes) and the counter sits at 1/2 forever. One dropped branch starves everything behind the gate. Manual Execute works because it re-pushes into the already-primed bucket.
-2. The gate is redundant. Both `Is PDF?` branches already converge on `Normalize Doc Text`, and `Aggregate Docs` (`aggregateAllItemData`) already waits for all items at its input in one execution. A second static-data gate fights the SplitInBatches loop instead of helping it.
+`documentText` holds only the Doc SOURCE block. `fetchNotes` is empty, so the PDF URL is not even flagged as failed. The PDF item is vanishing between Download and Aggregate, not failing loudly.
 
-## Fix (stays inside Phase 1.2)
+Where to look: both `Download File` and `Extract PDF Text` have `continueOnFail: true`. A failed usercontent download (virus-scan interstitial, unshared file, redirect not followed for binary) plus `neverError: true` can emit an item shaped so differently that Detect, Normalize, or Aggregate drops it without a note. Open the execution log for this run and report, per node on the PDF leg, items in vs items out and what the item looked like: Download File, Detect Content Type, Extract PDF Text, Normalize Doc Text, Aggregate Docs. Also confirm what Content-Type and byte length the usercontent URL actually returns inside n8n (your probe from outside showed `application/octet-stream`, the n8n host may get a different response).
 
-1. Delete `Collect Docs`. Wire `Normalize Doc Text` directly to `Aggregate Docs`.
-2. Remove the static-data bookkeeping in `Split Doc URLs` (`$getWorkflowStaticData`, `fetchByApp`, `pending`). It has no other readers once Collect is gone. Keep the URL rewrite and per-URL item split.
-3. Find what killed the PDF item in this run: check the execution log on the `Download File` -> `Detect Content Type` -> `Extract PDF Text` leg for the Drive `uc?export=download&id=1Mz4UgpDqrWburk2ArJ8FgwxMsnfh2aFm` URL. Likely suspects: Drive download returning an HTML consent/virus-scan page instead of bytes, or Extract PDF Text erroring on it. Report what you find in `grok.md`.
-4. With Collect gone, a missing PDF item must surface as a 1-doc concat plus a fetch note naming the PDF URL, not a stall. That is the no-silent-drop rule. Verify this path explicitly if the PDF bytes turn out unfetchable: Doc text concatenates, `fetchNotes` names the PDF, AI still runs on the Doc text, eligibility writes a reason.
-5. Keep everything else: Detect Content Type, Is PDF? routing, Normalize binary reads, 50-char floor, skip-AI-on-all-fail with UNREADABLE.
+Fix direction, still inside Phase 1.2: every URL in `doc_urls` must produce either a SOURCE block or a fetch note naming it. No silent drops. If `continueOnFail` items are the leak, normalize error items into `{ docOk: false, docNote }` rows in Normalize so Fetch Documents can note them.
 
-Update `.pipeline/changes.md` and report in `grok.md`. Still nothing on OCR, risk scoring, audit, approval, or notifications.
+## Problem 2: the AI extraction looks wrong on the Doc text alone
+
+Even with only the Doc text ("Installed capacity: 12 kW", "licensed by NERC", "ISO 9001, NERC mini-grid permit"), the run wrote capacity UNREADABLE, licensing "unclear", confidence 0, with empty `parseNote`. That reads like a Parse Extraction fallback or an over-cautious model, not a fair reading of the text. But the last-node output cannot distinguish those, so check the `Extract Document Fields` output in the execution log: paste the raw AI text. If the model returned fields fine and Parse dropped them, fix Parse. If the model itself wrote UNREADABLE/unclear with zero confidences, the extraction prompt needs tightening (separate issue from the PDF join; say which it is in `grok.md`).
+
+## Standing rule from Ayodele (applies every turn from now on)
+
+Your `grok.md` must always name the exact nodes Ayodele should inspect next and what to copy from each: node name, input vs output, and for failures the upstream node's output. He copies from the last major node on success or the node it stopped at on failure, which is not enough to diagnose. Tell him precisely what to paste into `prompt.txt`.
+
+Update `.pipeline/changes.md` and report in `grok.md` with the per-node item counts. Still nothing on OCR, risk scoring, audit, approval, or notifications.

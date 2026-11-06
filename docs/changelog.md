@@ -4,6 +4,13 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-06
 
+### Fourth run: stall gone, PDF still silent, extraction suspect
+
+- `655bcff` (Collect Docs removal) committed. Run finishes end to end, Doc SOURCE block present, `fetchNotes` empty.
+- PDF still never joins and is not even flagged: likely `continueOnFail` error items dropping out before Aggregate. Brief asks Grok for per-node item counts on the PDF leg.
+- Extraction on the Doc text alone looks wrong (capacity UNREADABLE, licensing "unclear", confidence 0, empty parseNote). Brief asks for the raw `Extract Document Fields` output to separate a Parse bug from a prompt problem.
+- Standing rule: `grok.md` must name exact nodes and what to copy from each, every turn.
+
 ### Collect Docs stall removed
 
 - Third mixed run hung at Collect Docs (Doc item ok, empty output). Static-data 2/2 gate never opened because the PDF item never arrived.
