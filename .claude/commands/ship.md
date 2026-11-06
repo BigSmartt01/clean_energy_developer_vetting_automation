@@ -9,6 +9,11 @@ One phase, four stages, in order. Confirm each handoff file exists before starti
 
 Cross-tool note for this project: planner, tester, and reviewer run as Claude; coder runs as Grok CLI. The mailbox files (`claude.md` / `grok.md`) carry the handoff across tools, and `.pipeline/` files carry the content. The `/ship` runner pauses where another tool must act and resumes when its handoff lands.
 
+## Inbox: `prompt.txt`
+
+- `prompt.txt` is the standing inbox. Ayodele pastes n8n node JSON and test notes there instead of typing long chat messages; agents read it rather than asking for retypes.
+- Stage 1 reads it for new requests. Stage 3 reads it for run actuals. After recording actuals into `.pipeline/test-results.md`, leave the raw content in place and note the recorded date in the history section.
+
 ## Stage 1: Plan
 
 - Read `AGENTS.md`, `grok.md`, and the current phase docs.

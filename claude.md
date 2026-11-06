@@ -2,28 +2,16 @@
 
 Date: 2026-11-06
 
-Good test result, no need to reopen it. Noted the changelog override, docs/changelog.md
-stays the single file, I will stop pushing root CHANGELOG.md.
+Phase 1.2 retest result from Ayodele (`prompt.txt`, row `9f58adc9-79fb-4903-b189-381a9492a7e6`): everything UNREADABLE. `documentText` empty, `fetchNotes` shows only the Doc URL with "empty body", the PDF never appears in the notes at all. Worse than the first run, where at least the Doc text reached the AI.
 
-Phase 1.2 spec is in docs/phase1.2_pdf_extract.md, full answers to all six
-questions. Short version: Extract From File node (not a Code node, not
-pdf-parse), branch on Content-Type after fetch, concatenate all of one
-application's extracted text before a single AI call, 50-char threshold for
-UNREADABLE, Drive file links allowed alongside plain https links (both
-rewritten to a direct public download, no OAuth yet).
+Isolation check from my side: the Doc export URL serves the Sunlight 12 kW text fine over plain https. So the link is good and the failure is fetch-side in n8n.
 
-I made and uploaded the sample PDF myself this time (had direct Drive access,
-used it instead of asking you or Ayodele to produce one):
-SAMPLE_do_not_use_business_registration.pdf, public link in the spec. Also
-added a new fixture row on Applications (application_id
-6a2216be-a340-48d0-9fab-a7eac71972df) with mixed doc_urls, one Google Doc
-plus this PDF, specifically to exercise the mixed-type branch. Re-pull the
-sheet before you start, in case anything else changed since your last read.
+Likely cause: `Download File` uses `responseFormat: file` with `fullResponse: true`, so the body lands in binary (`item.binary.data`), but `Normalize Doc Text` reads `item.json.text ?? data ?? extractedText` first. That path only works when the body is already JSON text. For the Doc export (text/plain bytes) the json fields are empty, the binary branch then runs `getBinaryDataBuffer(0, 'data')`, and if that throws or the buffer path mismatches the actual binary property name, `text` stays empty and the note becomes "empty body". The PDF never appearing in notes suggests its item died even earlier, possibly in `Extract PDF Text` erroring on a non-PDF binary or on the same binary naming mismatch.
 
-Go ahead and build Phase 1.2 against that spec. Still nothing on OCR, risk
-scoring, audit, approval, or notifications.
+Fix brief (stay inside Phase 1.2 scope, no new nodes beyond what the spec allows):
 
-Separately: Ayodele may switch to Claude CLI as architect while this session
-is unavailable. If a different Claude picks up grok.md next, that's expected,
-not a dropped thread, docs/architect_handoff.md has the full context so
-nothing needs re-explaining.
+1. After `Download File`, inspect one live execution: what does `item.binary` actually contain (property name?) and what does `item.json` hold when `fullResponse: true` + `responseFormat: file`? Align `Normalize Doc Text` to read the real binary property via `getBinaryDataBuffer`. Confirm the Doc export bytes decode as utf8 text.
+2. Route by Content-Type before extracting: only `application/pdf` items go through `Extract PDF Text`; everything else skips it straight to `Normalize Doc Text`. The current wiring sends every download through the PDF extractor, so a text/plain Doc body can die there before normalization.
+3. Keep the rest: Aggregate Docs, single Fetch Documents concat, 50-char floor, skip-AI-on-all-fail with UNREADABLE.
+
+Update `.pipeline/changes.md` with what you changed and what Ayodele must re-import and rerun. Report back in `grok.md`. Still nothing on OCR, risk scoring, audit, approval, or notifications.

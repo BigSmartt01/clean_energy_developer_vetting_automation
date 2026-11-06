@@ -4,6 +4,11 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-06
 
+### prompt.txt wired as pipeline inbox, 1.2 retest recorded
+
+- `.claude/commands/ship.md` now names `prompt.txt` as the standing inbox: Ayodele pastes n8n JSON there, stages read it, actuals get recorded into `.pipeline/test-results.md`.
+- Retest from `prompt.txt` (row `9f58adc9-79fb-4903-b189-381a9492a7e6`): FAIL, all fields UNREADABLE, `documentText` empty, only the Doc URL in fetchNotes with "empty body". Doc export URL verified serving text over plain https, so the failure is fetch-side. Fix brief in `claude.md`: align binary reads with `responseFormat: file` output and route only PDFs through Extract PDF Text.
+
 ### Four-agent pipeline setup
 
 - Added `.claude/agents/` (planner, coder, tester, reviewer), `.claude/commands/ship.md`, and `.pipeline/` working handoffs (spec, changes, test-results, review). Modeled on the raycfu four-agent guide, adapted: tester writes a deterministic manual n8n run checklist since Execute happens in n8n, reviewer stays read-only with a SHIP/NEEDS WORK/BLOCK verdict.

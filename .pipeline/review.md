@@ -8,4 +8,8 @@ Pending checks for the reviewer:
 3. `docs/changelog.md` updated; `grok.md` / `claude.md` consistent with what shipped.
 4. Test evidence recorded with a TESTS PASS line.
 
-Verdict: pending (awaiting Ayodele retest)
+## History
+
+- 2026-11-06: retest recorded as TESTS FAIL (all-UNREADABLE regression, see test-results.md). Fix brief in `claude.md`. No review verdict until the coder fix lands and Ayodele reruns.
+
+Verdict: pending (awaiting coder fix + Ayodele rerun)
