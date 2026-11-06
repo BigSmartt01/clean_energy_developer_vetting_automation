@@ -4,6 +4,11 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-06
 
+### Four-agent pipeline setup
+
+- Added `.claude/agents/` (planner, coder, tester, reviewer), `.claude/commands/ship.md`, and `.pipeline/` working handoffs (spec, changes, test-results, review). Modeled on the raycfu four-agent guide, adapted: tester writes a deterministic manual n8n run checklist since Execute happens in n8n, reviewer stays read-only with a SHIP/NEEDS WORK/BLOCK verdict.
+- Planner maps to Claude architect, coder to Grok CLI; mailboxes (`grok.md`/`claude.md`) stay as the cross-tool handoff. AGENTS.md documents the pipeline. Phase 1.2 is the first run through it: spec and changes backfilled, test-results shows FAIL on the first mixed run with the Aggregate fix awaiting Ayodele retest, review pending.
+
 ### Mixed Doc+PDF concat fix
 
 - Ayodele mixed-URL test (row `9f58adc9-79fb-4903-b189-381a9492a7e6`): licensed 12 kW from the Google Doc, confidence 0.4, Needs Review. `documentText` had only the Doc. PDF never joined because Fetch Documents ran once per URL.

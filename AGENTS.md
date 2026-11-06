@@ -58,6 +58,12 @@ Tabs (already built, do not recreate):
 - `claude.md` — Claude writes; Grok reads. Architect decisions and the next implementation tasks.
 Ayodele passes these files between sessions. Durable rules still belong in this file and in the phase spec, not only in the mailbox.
 
+## Four-agent pipeline (`.claude/`, `.pipeline/`)
+- Roles: planner (architect, Claude) → coder (implementer, Grok CLI) → tester → reviewer (read-only gate). Contracts live in `.claude/agents/*.md`. Run one phase with `.claude/commands/ship.md`.
+- Handoffs flow through `.pipeline/spec.md` → `changes.md` → `test-results.md` → `review.md`. Confirm each file exists before starting the next stage.
+- Tester is adapted for n8n: local node script checks plus a deterministic manual run checklist, because Execute happens in n8n by Ayodele. Tester never patches implementation. Reviewer never edits, ends with `Verdict: SHIP | NEEDS WORK | BLOCK`, and never merges. Ayodele merges on SHIP.
+- `docs/phase*.md` is the durable spec; `.pipeline/spec.md` is the working copy. On conflict the docs file wins. Clear `.pipeline/` working files between phases.
+
 ## Process
 1. Architecture and phase specs are written by Claude (architect) and dropped
    into this repo as markdown under `docs/`.
