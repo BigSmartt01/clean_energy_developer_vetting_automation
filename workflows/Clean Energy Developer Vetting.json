@@ -34,7 +34,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return [{ json: { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg', TEST_MODE: true, TEST_APPLICATION_ID: '9f58adc9-79fb-4903-b189-381a9492a7e6' } }];"
+        "jsCode": "return [{ json: { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, RISK_CONFIDENCE_HIGH_FLOOR: 0.75, RISK_CAPACITY_MISMATCH_MEDIUM_PCT: 20, RISK_CAPACITY_MISMATCH_HIGH_PCT: 50, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg', TEST_MODE: true, TEST_APPLICATION_ID: '9f58adc9-79fb-4903-b189-381a9492a7e6' } }];"
       },
       "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0003",
       "name": "Config",
@@ -80,7 +80,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Config').first().json;\nconst rows = $input.all();\nfunction isSample(v) {\n  return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE';\n}\nconst testMode = cfg.TEST_MODE === true || String(cfg.TEST_MODE || '').trim().toUpperCase() === 'TRUE';\nif (testMode) {\n  const wanted = String(cfg.TEST_APPLICATION_ID || '').trim();\n  const found = rows.filter((item) => String(item.json.application_id || '').trim() === wanted);\n  console.log('Select Unprocessed TEST_MODE: ' + found.length + ' row(s) for ' + wanted);\n  return found.map((item) => ({ json: { ...item.json, status: '', MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD } }));\n}\nconst pending = rows.filter((item) => {\n  const j = item.json;\n  if (isSample(j.is_sample)) return false;\n  if (!String(j.application_id ?? '').trim()) return false;\n  return String(j.status ?? '').trim() === '';\n});\nconsole.log(`Select Unprocessed: ${pending.length} of ${rows.length} rows have blank status and are not samples`);\nreturn pending.map((item) => ({ json: { ...item.json, MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD } }));"
+        "jsCode": "const cfg = $('Config').first().json; const rows = $input.all(); function isSample(v) { return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE'; } const riskCfg = { RISK_CONFIDENCE_HIGH_FLOOR: cfg.RISK_CONFIDENCE_HIGH_FLOOR, RISK_CAPACITY_MISMATCH_MEDIUM_PCT: cfg.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, RISK_CAPACITY_MISMATCH_HIGH_PCT: cfg.RISK_CAPACITY_MISMATCH_HIGH_PCT }; const testMode = cfg.TEST_MODE === true || String(cfg.TEST_MODE || '').trim().toUpperCase() === 'TRUE'; if (testMode) { const wanted = String(cfg.TEST_APPLICATION_ID || '').trim(); const found = rows.filter((item) => String(item.json.application_id || '').trim() === wanted); console.log('Select Unprocessed TEST_MODE: ' + found.length + ' row(s) for ' + wanted); return found.map((item) => ({ json: { ...item.json, status: '', MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD, ...riskCfg } })); } const pending = rows.filter((item) => { const j = item.json; if (isSample(j.is_sample)) return false; if (!String(j.application_id ?? '').trim()) return false; return String(j.status ?? '').trim() === ''; }); console.log('Select Unprocessed: ' + pending.length + ' of ' + rows.length + ' rows have blank status and are not samples'); return pending.map((item) => ({ json: { ...item.json, MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD, ...riskCfg } }));"
       },
       "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0005",
       "name": "Select Unprocessed",
@@ -318,6 +318,8 @@
             "extraction_confidence": "={{ $json.extraction_confidence }}",
             "eligibility_result": "={{ $json.eligibility_result }}",
             "eligibility_reason": "={{ $json.eligibility_reason }}",
+            "risk_level": "={{ $json.risk_level }}",
+            "risk_reason": "={{ $json.risk_reason }}",
             "status": "Pending Review"
           },
           "matchingColumns": [
@@ -381,6 +383,24 @@
             {
               "id": "eligibility_reason",
               "displayName": "eligibility_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "risk_level",
+              "displayName": "risk_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "risk_reason",
+              "displayName": "risk_reason",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -496,6 +516,144 @@
         2320,
         300
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nfunction toNumberOrNull(v) { if (v == null || v === '') return null; if (typeof v === 'number' && Number.isFinite(v)) return v; const s = String(v).replace(/,/g, '').replace(/\\s*kW\\s*$/i, '').trim(); if (!s || /^unreadable$/i.test(s)) return null; const n = Number(s); return Number.isFinite(n) ? n : null; }\nfunction isUnreadable(v) { return String(v ?? '').trim().toUpperCase() === 'UNREADABLE'; }\nfunction numOrDefault(v, f) { const n = Number(v); return Number.isFinite(n) ? n : f; }\nfunction clampConf(v) { const n = Number(v); if (!Number.isFinite(n)) return 0; return Math.min(1, Math.max(0, n)); }\nfunction formatPct(n) { return String(Math.round(n * 10) / 10); }\nconst lowFloor = numOrDefault(item.CONFIDENCE_REVIEW_THRESHOLD, 0.6);\nconst highFloor = numOrDefault(item.RISK_CONFIDENCE_HIGH_FLOOR, 0.75);\nconst medPct = numOrDefault(item.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, 20);\nconst highPct = numOrDefault(item.RISK_CAPACITY_MISMATCH_HIGH_PCT, 50);\nconst confidence = clampConf(item.extraction_confidence);\nconst eligibility = String(item.eligibility_result || '');\nconst anyUnreadable = isUnreadable(item.extracted_capacity_kw) || isUnreadable(item.extracted_certifications) || isUnreadable(item.extracted_licensing_status);\nconst stated = toNumberOrNull(item.capacity_kw);\nconst extracted = toNumberOrNull(item.extracted_capacity_kw);\nlet mismatch = null;\nif (!isUnreadable(item.extracted_capacity_kw) && stated != null && stated !== 0 && extracted != null) mismatch = Math.abs(stated - extracted) / Math.abs(stated) * 100;\nconst highSignals = [];\nconst mediumSignals = [];\nif (eligibility === 'Needs Review') highSignals.push('eligibility_result is Needs Review');\nif (anyUnreadable) highSignals.push('one or more extracted fields are UNREADABLE');\nif (mismatch != null && mismatch > highPct) highSignals.push('capacity mismatch ' + formatPct(mismatch) + '% exceeds ' + highPct + '% high threshold (stated ' + stated + 'kW vs extracted ' + extracted + 'kW)');\nif (eligibility === 'Fail') mediumSignals.push('eligibility_result is Fail');\nif (confidence >= lowFloor && confidence < highFloor) mediumSignals.push('extraction_confidence ' + confidence + ' below ' + highFloor + ' comfort floor');\nif (mismatch != null && mismatch >= medPct && mismatch <= highPct) mediumSignals.push('capacity mismatch ' + formatPct(mismatch) + '% within ' + medPct + '-' + highPct + '% watch band (stated ' + stated + 'kW vs extracted ' + extracted + 'kW)');\nconst signals = highSignals.concat(mediumSignals);\nconst risk_level = highSignals.length ? 'High' : mediumSignals.length ? 'Medium' : 'Low';\nconst risk_reason = signals.length ? signals.join('; ') : 'no risk signals, clean extraction and eligibility pass';\nreturn [{ json: { ...item, risk_level, risk_reason } }];"
+      },
+      "id": "57598995-f46d-42e9-a0cb-011251a88367",
+      "name": "Risk Scoring",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3952,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const src = $('Risk Scoring').first().json;\nfunction extractionDetail(it) { if (it.fetchFailed === true) return 'fetch failed, UNREADABLE'; const cap = String(it.extracted_capacity_kw ?? 'UNREADABLE'); const certs = String(it.extracted_certifications ?? 'UNREADABLE'); const lic = String(it.extracted_licensing_status ?? 'UNREADABLE'); const conf = Number(it.extraction_confidence); return 'extracted_capacity_kw ' + cap + ', extracted_certifications ' + certs + ', extracted_licensing_status ' + lic + ', extraction_confidence ' + (Number.isFinite(conf) ? conf : 0); }\nconst ts = new Date().toISOString();\nconst base = { timestamp: ts, application_id: String(src.application_id || ''), developer_name: src.developer_name || '', notes: '' };\nreturn [{ json: { ...base, stage: 'extraction', detail: extractionDetail(src), decision_source: 'AI' } }, { json: { ...base, stage: 'eligibility', detail: String(src.eligibility_reason || ''), decision_source: 'System' } }, { json: { ...base, stage: 'risk_scoring', detail: String(src.risk_reason || ''), decision_source: 'System' } }];"
+      },
+      "id": "9b084dbd-c805-41f9-97d9-6dd956578d96",
+      "name": "Build Audit Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3952,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "application_id": "={{ $json.application_id }}",
+            "developer_name": "={{ $json.developer_name }}",
+            "stage": "={{ $json.stage }}",
+            "detail": "={{ $json.detail }}",
+            "decision_source": "={{ $json.decision_source }}",
+            "notes": "={{ $json.notes }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "application_id",
+              "displayName": "application_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "developer_name",
+              "displayName": "developer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "detail",
+              "displayName": "detail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "decision_source",
+              "displayName": "decision_source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "0d8aa216-2b26-474c-be90-9487072290fe",
+      "name": "Append Audit Rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4176,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      }
     },
     {
       "parameters": {
@@ -692,6 +850,17 @@
       "main": [
         [
           {
+            "node": "Risk Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risk Scoring": {
+      "main": [
+        [
+          {
             "node": "Update Application Row",
             "type": "main",
             "index": 0
@@ -700,6 +869,28 @@
       ]
     },
     "Update Application Row": {
+      "main": [
+        [
+          {
+            "node": "Build Audit Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Audit Rows": {
+      "main": [
+        [
+          {
+            "node": "Append Audit Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Audit Rows": {
       "main": [
         [
           {

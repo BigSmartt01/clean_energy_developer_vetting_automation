@@ -4,6 +4,16 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-06
 
+### Phase 2: risk scoring plus Audit Log writes
+
+- Rule-based Risk Scoring node after Eligibility Filter: first-match High/Medium/Low, mismatch = abs(stated minus extracted) / stated * 100, skipped when extracted is UNREADABLE or stated is missing/zero. risk_reason lists every fired signal; clean Low writes the exact clean copy. No AI call.
+- Config adds RISK_CONFIDENCE_HIGH_FLOOR 0.75, RISK_CAPACITY_MISMATCH_MEDIUM_PCT 20, RISK_CAPACITY_MISMATCH_HIGH_PCT 50. Low confidence floor reuses CONFIDENCE_REVIEW_THRESHOLD 0.6, no duplicate constant. Select Unprocessed passes the three RISK values on both TEST_MODE and normal paths.
+- Update Application Row extended with risk_level and risk_reason in the same single write-back. No second write pass. Status still hardcoded Pending Review.
+- New Build Audit Rows node emits exactly 3 items per application (extraction/AI, eligibility/System verbatim, risk_scoring/System verbatim) with one shared timestamp and blank notes. New Append Audit Rows node appends them to Audit Log. Chain owns the loop-back: Update -> Build Audit -> Append -> Wait -> Loop Over Rows.
+- Live execution 198 (manual, success, 2026-11-06 23:53 UTC): fixture row, one AI call, extraction 12 kW licensed 0.9, eligibility Pass, risk High on 94.9 pct mismatch (stated 234 vs extracted 12), 3 audit rows with shared timestamp 2026-11-06T23:53:20.361Z. Sheet read-back confirms Applications row 5 and Audit Log rows 2-4.
+- Local checks: node scripts/riskScoring.check.mjs passes (Medium on confidence 0.7 band, 3 verbatim audit rows, fetch-failed path High). Reference logic in scripts/riskScoring.js.
+- Repo JSON re-synced with live workflow ids and positions. Still nothing on approval gate, notifications, or OCR.
+
 ### Sixth turn: both SOURCE blocks concatenated, test trigger added
 
 - Execution 195 is green end to end: Detect 2 items (Doc 330B, PDF 1119B isPdf true), Extract PDF Text returns the SAMPLE text (15 kW, licensed), Merge Branches unites both branches, Aggregate holds 2 docs, Fetch Documents has 2 SOURCE blocks with empty `fetchNotes`.

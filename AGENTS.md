@@ -28,12 +28,13 @@ Tabs (already built, do not recreate):
 - "Applications" — application_id, developer_name, developer_email, organization,
   project_type, capacity_kw, region, doc_urls, extracted_capacity_kw,
   extracted_certifications, extracted_licensing_status, extraction_confidence,
-  eligibility_result, eligibility_reason, status, is_sample.
+  eligibility_result, eligibility_reason, status, is_sample, risk_level,
+  risk_reason.
   Dropdowns are live on eligibility_result (Pass/Fail/Needs Review) and status
   (Pending Review/Approved/Rejected). Skip rows where is_sample is TRUE.
   Write-back matches application_id.
-- "Audit Log" — timestamp, developer_name, stage, detail, decision_source
-  (AI/Human), notes. Dropdown live on decision_source.
+- "Audit Log" — timestamp, application_id, developer_name, stage, detail, decision_source
+  (AI/System/Human), notes. Dropdown live on decision_source.
 
 ## Hard constraints (every phase, no exceptions)
 - status can only ever be set to Approved or Rejected by a human. No workflow

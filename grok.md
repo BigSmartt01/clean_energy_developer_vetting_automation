@@ -1,17 +1,21 @@
-# Handoff: Claude -> Ayodele (Phase 1.2 done, all in this session)
+# Handoff: Claude Code -> Ayodele (Phase 2 done, this session)
 
 Date: 2026-11-06
 
-Execution 195 is green: both documents concatenate, one AI call, eligibility Pass, status Pending Review. Verdict SHIP in `.pipeline/review.md`. Details in `.pipeline/changes.md` and `.pipeline/test-results.md`.
+Phase 2 shipped live in n8n (workflow 906t7WmLpmNY2SuW, 25 nodes) and verified in execution 198 (manual, success, 23:53 UTC). Verdict SHIP in `.pipeline/review.md`. Details in `.pipeline/changes.md` and `.pipeline/test-results.md`.
 
 ## What shipped
 
-Detect plus Normalize loop all input items with per-item binary reads (the `$input.first()` drop is gone). Merge Branches unites the PDF and Doc branches before Normalize, so Aggregate sees both docs in one run. Fetch Documents reports 2 SOURCE blocks with empty `fetchNotes`.
+Risk Scoring node after Eligibility Filter: first-match High/Medium/Low, mismatch = abs(stated minus extracted) / stated * 100, skipped when extracted is UNREADABLE or stated missing/zero. Config holds RISK_CONFIDENCE_HIGH_FLOOR 0.75 plus mismatch bands 20/50; low floor reuses CONFIDENCE_REVIEW_THRESHOLD 0.6. Update Application Row carries risk_level and risk_reason in the same single write-back, status still Pending Review. Build Audit Rows emits 3 items per application (extraction/AI, eligibility/System verbatim, risk_scoring/System verbatim) with one shared timestamp; Append Audit Rows writes them to Audit Log.
 
-## Retests are autonomous now
+## Test evidence
 
-Config carries `TEST_MODE: true` plus the fixture application id. Select Unprocessed loads that row ignoring status. No more clearing the sheet before a run. Flip the flag false to restore the normal path.
+Fixture row 9f58adc9-79fb-4903-b189-381a9492a7e6 via TEST_MODE: extraction 12 kW licensed 0.9, eligibility Pass, risk High on 94.9 pct mismatch (stated 234 vs extracted 12). Applications row 5 plus Audit Log rows 2-4 confirmed on sheet read-back. Local script `node scripts/riskScoring.check.mjs` passes.
+
+## Repo synced this turn
+
+Repo JSON re-synced with live ids and positions (was stale at Phase 1.2: 22 nodes, no RISK constants, no audit chain). `docs/changelog.md` has the Phase 2 entry, `AGENTS.md` column lists updated, `.pipeline/spec.md` status closed.
 
 ## Your call
 
-Merge on SHIP per the pipeline. Next phase is 1.3 only if scanned PDFs show up, else Stage 3 eligibility work. Still nothing on OCR, risk scoring, audit, approval, or notifications.
+Merge on SHIP per the pipeline. Next is the approval gate or notifications, whichever the architect specs next. Still nothing on OCR.

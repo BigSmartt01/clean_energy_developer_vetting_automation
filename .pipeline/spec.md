@@ -1,26 +1,42 @@
-# Pipeline spec: Phase 1.2 PDF text-layer extraction
+# Pipeline spec: Phase 2 risk scoring + Audit Log writes
 
-Working copy. Durable record: `docs/phase1.2_pdf_extract.md`. If they disagree, the docs file wins.
+Working copy. Durable record: `docs/phase2_risk_audit.md`. On conflict the docs file wins.
 
 ## Scope
 
-PDF text-layer extraction only. No OCR, no risk scoring, no audit writes, no approval, no notifications.
+Rule-based risk scoring (no AI call) plus the first real Audit Log writes.
+No approval gate, no notifications, no OCR. Status handling unchanged:
+this phase never sets status.
+
+## Sheet changes (already made by the architect, do not redo)
+
+- Applications: `risk_level` (col Q, dropdown Low/Medium/High), `risk_reason` (col R).
+- Audit Log: `application_id` inserted as col B. `decision_source` allows
+  AI, System, Human.
 
 ## Rules
 
-1. `doc_urls` accepts plain public https file links and Drive `/file/d/ID` links. Rewrite Drive links to `https://drive.google.com/uc?export=download&id=ID` before fetching. No OAuth.
-2. Extract PDF text with the n8n Extract From File node (PDF operation). No pdf-parse, no Docker image change.
-3. Branch on response Content-Type: `application/pdf` goes the PDF branch, everything else keeps the existing Doc/text branch.
-4. Concatenate every extracted text for one application into a single string, then one AI extraction call per application.
-5. Trimmed per-document text under 50 characters counts as UNREADABLE. Apply per document before concatenation.
-6. If every URL for an application fails or is unreadable, skip the AI call and write UNREADABLE, as built in Phase 1.
-7. No sheet or form changes. `application_id` and `is_sample` already exist from Phase 1.1.
-
-## Fixtures
-
-- Sample PDF: `SAMPLE_do_not_use_business_registration.pdf`, public link in the durable spec.
-- Mixed Doc+PDF fixture row on Applications: application_id `6a2216be-a340-48d0-9fab-a7eac71972df`, `is_sample` TRUE, organization `SAMPLE - DO NOT PROCESS`. To test in n8n, copy its two `doc_urls` onto a real row with blank status, or temporarily set `is_sample` FALSE and clear status.
+1. Risk runs after eligibility in the same execution. Reads values already
+   computed (extraction_confidence, eligibility_result, UNREADABLE fields,
+   stated vs extracted capacity). No new AI call.
+2. Config adds RISK_CONFIDENCE_HIGH_FLOOR 0.75, RISK_CAPACITY_MISMATCH_MEDIUM_PCT
+   20, RISK_CAPACITY_MISMATCH_HIGH_PCT 50. The low confidence floor reuses the
+   existing CONFIDENCE_REVIEW_THRESHOLD (0.6), no duplicate constant.
+3. Capacity mismatch = abs(stated - extracted) / stated * 100. Skip when
+   extracted is UNREADABLE or stated capacity is missing/zero.
+4. Levels, first match wins: High = Needs Review OR any UNREADABLE OR
+   mismatch > high pct. Medium = Fail OR confidence in [low, high) OR
+   mismatch in [medium pct, high pct]. Low = everything else.
+5. risk_reason lists every fired signal, not just the level setter. Clean Low
+   writes "no risk signals, clean extraction and eligibility pass".
+6. One write-back per application: extend the existing Update node with
+   risk_level and risk_reason. No second write pass.
+7. Three Audit Log appends per application: extraction (AI), eligibility
+   (System, reason verbatim), risk_scoring (System, reason verbatim). Same
+   application_id and timestamp. Notes blank.
+8. Reuse TEST_MODE / TEST_APPLICATION_ID for retests. No new flag.
 
 ## Status
 
-Spec answered and handed to the coder. Build is done including the Aggregate Docs concat fix. Awaiting Ayodele retest (see `.pipeline/test-results.md`).
+Built live in n8n (workflow 906t7WmLpmNY2SuW, 25 nodes), tested green in
+execution 198, repo JSON re-synced. Review recorded in `.pipeline/review.md`.
