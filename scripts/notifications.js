@@ -107,8 +107,13 @@ function reasonSummaryFor(j) {
   return elig;
 }
 
-function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl) {
+function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl, settings) {
   if (!rows.length) return null;
+  const reviewers = settings && Array.isArray(settings.REVIEWER_EMAILS)
+    ? settings.REVIEWER_EMAILS.map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
+  const live = !!(settings && (settings.NOTIFICATIONS_LIVE === true
+    || String(settings.NOTIFICATIONS_LIVE || '').trim().toUpperCase() === 'TRUE'));
   const blocks = rows.map((j) => {
     const badge = badgeFor(j);
     return fillTemplate(rowTemplate, {
@@ -131,7 +136,7 @@ function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl) {
     ROW_BLOCKS: blocks,
     SHEET_URL: sheetUrl,
   });
-  return { subject, html, row_count: count };
+  return { to: reviewers.join(','), subject, html, row_count: count, send_allowed: live && reviewers.length > 0 };
 }
 
 module.exports = {

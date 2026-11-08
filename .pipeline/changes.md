@@ -1,65 +1,54 @@
-# Pipeline changes: Phase 4 notifications
+# Pipeline changes: Phase 4 fix (digest Config reference)
 
 ## What changed (this turn)
 
-Two email flows on the live workflow, both gated by NOTIFICATIONS_LIVE=false
-until Ayodele signs off the draft copy. The workflow still never sets status.
+Ayodele's manual test of the daily digest failed at Build Digest Email:
+"no connection back to the node Config". Root cause is a design miss from
+the Phase 4 build: the digest chain runs on its own Daily 08:00 Digest
+trigger, whose executions never run the Config node, so $('Config') inside
+the builder has no data. The applicant branch never had this bug (it hangs
+off the 5-minute trigger, which runs Config first; execution 208 proved it).
 
-1. Config gains REVIEWER_EMAILS (list, placeholder [bigsmartt@protonmail.com]),
-   APPLICANT_EMAIL_CC_REVIEWERS (true), NOTIFICATIONS_LIVE (false).
-2. Filter Unlogged Approvals now passes full decision context downstream
-   (developer_email, organization, project_type, status, reviewer, note,
-   eligibility_reason). Approval Audit Log shape unchanged.
-3. Applicant chain off Append Approval Rows: Build Applicant Email ->
-   Notifications Live? (IF on send_allowed) -> Send Applicant Email (Gmail,
-   credential "Gmail account"). Reason: reviewer note verbatim, else the
-   deterministic capacity/licensing mapping, else the approved default or
-   generic fallback. CC goes to REVIEWER_EMAILS when the toggle is on.
-   send_allowed is false unless NOTIFICATIONS_LIVE is true and a recipient
-   exists, so the Gmail node never executes pre-approval.
-4. Digest chain off a new Daily 08:00 Digest schedule trigger: Read
-   Applications for Digest -> Filter Digest Rows (Pending Review, not sample,
-   Fail/Needs Review/High risk) -> Build Digest Email (executeOnce, emits one
-   item or zero) -> Digest Live? -> Send Digest Email (Gmail, same
-   credential). Empty digest emits zero items, no email is sent.
-5. Templates moved to templates/ per spec paths (identical copies of the
-   architect originals in docs/). Node jsCode mirrors the templates inline
-   because n8n cannot read repo files at runtime; scripts/notifications.js
-   is the tested reference, re-sync nodes when templates change.
-6. Groups: Approval Gate gains the three applicant nodes, new Digest group
-   for the five digest nodes. Daily trigger stays ungrouped per n8n rule.
+Fix, all live in n8n (workflow 906t7WmLpmNY2SuW, now 40 nodes):
 
-## Test evidence (executions 208/211, manual, success, 2026-11-08)
+1. New Digest Settings Code node directly after Daily 08:00 Digest, carrying
+   REVIEWER_EMAILS, APPLICANT_EMAIL_CC_REVIEWERS, NOTIFICATIONS_LIVE, and
+   SHEET_ID as a mirror of Config. Chain is now Daily 08:00 Digest ->
+   Digest Settings -> Read Applications for Digest -> Filter Digest Rows ->
+   Build Digest Email -> Digest Live? -> Send Digest Email.
+2. Build Digest Email rebuilt around the same code reading
+   $('Digest Settings') instead of $('Config'). executeOnce restored.
+3. Repaired fields a canvas save had normalized back: both Gmail nodes
+   (resource message, operation send, emailType html), Daily trigger
+   precision (field days, triggerAtMinute 0).
+4. scripts/notifications.js buildDigestEmail now takes a settings argument
+   (reviewers, live flag, send_allowed); scripts/notifications.check.mjs
+   covers the mirror with 18 assertions. Node jsCode re-synced.
 
-- Local: node scripts/notifications.check.mjs, 16 assertions ALL PASS.
-- Execution 208 (applicant): pinned Approved row with reviewer note.
-  Build Applicant Email produced green banner, verbatim reason, escaped org
-  (Test &lt;Org&gt; &amp; Sons), CC bigsmartt@protonmail.com, send_allowed
-  false. Notifications Live? routed to the false output. Gmail not executed.
-- Execution 211 (digest): pinned Fail + High + clean rows. Filter kept the
-  Fail and High rows, dropped the clean row. Build produced a 2-row digest
-  with amber Fail and red High risk badges, risk_reason appended on the High
-  row, correct sheet link. Digest Live? routed false. Gmail not executed.
-- Note: execution 206 fired the live main path (re-processed the fixture,
-  one AI call, audit rows written, today's Phase 2 pattern). No notification
-  path executed in any live run; NOTIFICATIONS_LIVE stayed false throughout.
+## Test evidence (execution 217, manual, live sheet, success, 2026-11-08)
 
-## Files touched
-
-- Live n8n workflow 906t7WmLpmNY2SuW (39 nodes)
-- workflows/Clean Energy Developer Vetting.json (re-synced from live, 39 nodes)
-- templates/applicant_decision_email.html (new, per spec path)
-- templates/reviewer_digest_email.html (new, per spec path)
-- templates/reviewer_digest_row.html (new, per spec path)
-- scripts/notifications.js (reference logic, tested)
-- scripts/notifications.check.mjs (local simulation, PASS)
-- docs/changelog.md
-- .pipeline/spec.md, changes.md, test-results.md, review.md
-- grok.md (implementer status)
+- Ayodele cleared the eligibility columns and re-appended, so two real rows
+  qualified: a Fail row (Ocean Waves, unlicensed plus UNREADABLE) and the
+  High-risk fixture row (94.9% capacity mismatch).
+- Build Digest Email produced the 2-row digest with amber Fail and red High
+  risk badges, risk_reason appended on the High row, correct sheet link,
+  send_allowed true. Digest Live? routed true. Send Digest Email executed:
+  Gmail message 1a1bb01825754819 to both reviewer addresses.
+- No applicant email fired in this run (approval branch untouched, no new
+  decisions on the sheet).
 
 ## Config
 
-MIN_CAPACITY_KW 5, review threshold 0.6, high floor 0.75, mismatch bands
-20/50, TEST_MODE true for the fixture. New: REVIEWER_EMAILS placeholder,
-APPLICANT_EMAIL_CC_REVIEWERS true, NOTIFICATIONS_LIVE false. Still no OCR.
-Still nothing that lets the workflow set status.
+Live Config now carries REVIEWER_EMAILS with both addresses and
+NOTIFICATIONS_LIVE true (Ayodele's go-live edit in n8n). Digest Settings
+mirrors those values; keep the two in sync on future edits. Still nothing
+that lets the workflow set status.
+
+## Files touched
+
+- Live n8n workflow 906t7WmLpmNY2SuW (40 nodes)
+- workflows/Clean Energy Developer Vetting.json (re-synced from live)
+- scripts/notifications.js, scripts/notifications.check.mjs
+- docs/changelog.md
+- .pipeline/changes.md, test-results.md, review.md
+- grok.md

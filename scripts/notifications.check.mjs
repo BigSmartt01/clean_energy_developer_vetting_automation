@@ -102,27 +102,31 @@ check('reason summary appends risk only on High',
   reasonSummaryFor(mix[2]) === 'clean; mismatch 94.9%'
   && reasonSummaryFor(mix[0]) === 'capacity 3kW below 5kW minimum');
 
-// 13-14. Digest build: counts, pluralization, blocks, sheet link, no tokens left
+// 13-14. Digest build: counts, pluralization, blocks, sheet link, no tokens left.
+// Settings mirror the Digest Settings node (live branch never sees Config).
+const liveSettings = { REVIEWER_EMAILS: ['bigsmartt@protonmail.com'], NOTIFICATIONS_LIVE: true, SHEET_ID: 'x' };
 const digest = buildDigestEmail(
   filterDigestRows(mix).map((r) => ({ ...r, developer_name: 'Dev ' + r.application_id, organization: 'Org', project_type: 'Solar' })),
-  rowTemplate, digestTemplate, 'https://example.test/sheet');
+  rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings);
 check('digest of 3 rows has plural subject, 3 blocks, sheet link, no tokens left',
   digest.subject === '3 applications awaiting review - Clean Energy Developer Vetting digest'
   && digest.row_count === 3
+  && digest.to === 'bigsmartt@protonmail.com'
+  && digest.send_allowed === true
   && digest.html.includes('3 applications awaiting review')
   && (digest.html.match(/High risk|Needs review|Fail/g) || []).length >= 3
   && digest.html.includes('https://example.test/sheet')
   && !digest.html.includes('{{'));
 const single = buildDigestEmail(
   [{ application_id: 'A1', developer_name: 'Dev', organization: 'Org', project_type: 'Solar', eligibility_result: 'Fail', eligibility_reason: 'r', risk_level: 'Medium', risk_reason: '' }],
-  rowTemplate, digestTemplate, 'https://example.test/sheet');
+  rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings);
 check('digest of 1 row uses singular heading',
   single.subject === '1 application awaiting review - Clean Energy Developer Vetting digest'
   && single.html.includes('1 application awaiting review'));
 
 // 15. Empty digest builds nothing so no email is sent
 check('empty digest returns null (send nothing)',
-  buildDigestEmail([], rowTemplate, digestTemplate, 'https://example.test/sheet') === null);
+  buildDigestEmail([], rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings) === null);
 
 // 16. Reviewer note with markup is escaped in the final HTML
 const injected = buildApplicantEmail({
@@ -131,5 +135,17 @@ const injected = buildApplicantEmail({
 }, applicantTemplate);
 check('verbatim reviewer note is HTML-escaped in output',
   injected.html.includes('&lt;script&gt;') && !injected.html.includes('<script>alert'));
+
+// 17-18. Digest Settings mirror gates the send: flag off or no reviewers
+// means send_allowed false even with rows (mirrors the Digest Live? IF)
+const offSettings = { REVIEWER_EMAILS: ['bigsmartt@protonmail.com'], NOTIFICATIONS_LIVE: false, SHEET_ID: 'x' };
+check('NOTIFICATIONS_LIVE false blocks the digest send',
+  buildDigestEmail(
+    [{ application_id: 'A1', developer_name: 'Dev', organization: 'Org', project_type: 'Solar', eligibility_result: 'Fail', eligibility_reason: 'r', risk_level: 'Medium', risk_reason: '' }],
+    rowTemplate, digestTemplate, 'https://example.test/sheet', offSettings).send_allowed === false);
+check('empty reviewer list blocks the digest send',
+  buildDigestEmail(
+    [{ application_id: 'A1', developer_name: 'Dev', organization: 'Org', project_type: 'Solar', eligibility_result: 'Fail', eligibility_reason: 'r', risk_level: 'Medium', risk_reason: '' }],
+    rowTemplate, digestTemplate, 'https://example.test/sheet', { REVIEWER_EMAILS: [], NOTIFICATIONS_LIVE: true, SHEET_ID: 'x' }).send_allowed === false);
 
 console.log('ALL PASS (' + n + ' assertions)');

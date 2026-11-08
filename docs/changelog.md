@@ -4,6 +4,13 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-08
 
+### Phase 4 fix: digest Config reference plus live send
+
+- Ayodele's manual digest test exposed a real bug: Build Digest Email read $('Config'), but the Daily 08:00 Digest execution never runs Config, so the node threw "no connection back to Config". Fixed with a Digest Settings node right after the daily trigger mirroring the notification keys; the builder reads $('Digest Settings').
+- Execution 217 (manual, live sheet): digest built over two real rows (Fail amber plus High risk red), sent to both reviewer addresses. Gmail confirms message 1a1bb01825754819.
+- Repaired fields a canvas save had normalized: both Gmail nodes (resource/message, operation/send, emailType/html), daily trigger precision (field days, minute 0), Build Digest Email executeOnce.
+- Live workflow is at 40 nodes. Config live carries both reviewer addresses and NOTIFICATIONS_LIVE true (Ayodele's go-live edit). Repo JSON re-synced.
+
 ### Phase 4: notifications
 
 - Two email flows on the live workflow (39 nodes), both gated by NOTIFICATIONS_LIVE=false until Ayodele signs off the draft copy. No Gmail node can execute while the flag is false.

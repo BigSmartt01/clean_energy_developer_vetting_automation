@@ -1,19 +1,25 @@
-# Handoff: Claude Code -> Ayodele (Phase 4 done, this session)
+# Handoff: Claude Code -> Ayodele (Phase 4 fix done, this session)
 
 Date: 2026-11-08
 
-Phase 4 shipped live in n8n (workflow 906t7WmLpmNY2SuW, 39 nodes) and verified in executions 208/211 (manual, success). Verdict SHIP in `.pipeline/review.md`. Details in `.pipeline/changes.md` and `.pipeline/test-results.md`.
+Your digest test caught a real bug and it is fixed, verified live, and shipped. Live workflow 906t7WmLpmNY2SuW is at 40 nodes, verdict SHIP in `.pipeline/review.md`.
 
-## What shipped
+## The bug
 
-Applicant decision emails plus a daily reviewer digest, both HTML from the architect templates (now at templates/ per spec, identical copies). Config carries REVIEWER_EMAILS (placeholder bigsmartt@protonmail.com), APPLICANT_EMAIL_CC_REVIEWERS true, and NOTIFICATIONS_LIVE false. Both Gmail nodes hold the "Gmail account" credential but cannot execute until you flip that flag after signing off the draft copy.
+Build Digest Email read $('Config'), but the Daily 08:00 Digest execution never runs Config, so the node threw "no connection back to Config". My design miss from the Phase 4 build: I assumed the daily run would see Config because the applicant branch does (it hangs off the 5-minute trigger, which runs Config first). Your manual test proved otherwise.
 
-Reason shown to the applicant: your review_note verbatim first, else a fixed capacity/licensing mapping, else the approved default or a generic fallback. No raw internal phrasing or scores leak. Digest covers Pending Review rows that are Fail, Needs Review, or High risk; zero rows means zero items and no send.
+## The fix
 
-## Test evidence
+New Digest Settings node right after the daily trigger, mirroring the notification keys from Config. The builder reads $('Digest Settings'), always in its own execution. Applicant branch untouched (never had the bug, execution 208 stands). Also repaired the fields the canvas save normalized: both Gmail nodes, trigger precision, executeOnce.
 
-Local script `node scripts/notifications.check.mjs` ALL PASS (16 assertions). Execution 208 proved the applicant email (green banner, verbatim reason, escaped org, CC set, guard held). Execution 211 proved the digest (Fail amber plus High red kept, clean dropped, risk appended, sheet link, guard held). No email was sent in any run. One honest note: execution 206 fired the live main path during testing and re-processed the fixture (one AI call, audit rows written). Fixture otherwise untouched.
+## Proof
+
+Execution 217 on the live sheet: 2-row digest built over your re-appended rows, sent to both reviewer addresses. Gmail confirms message 1a1bb01825754819. Check your phone, it should be there. Local checks 18/18 ALL PASS.
+
+## Your state
+
+Live Config already carries both reviewer addresses and NOTIFICATIONS_LIVE true (your go-live edit). One rule going forward: when you change REVIEWER_EMAILS or the live flag in Config, mirror it in Digest Settings too. I noted this in `.pipeline/changes.md`.
 
 ## Your call
 
-Merge on SHIP per the pipeline. Then two things need you, in order: (1) sign off the draft applicant copy (banner headings, intro lines, reason mapping), (2) flip NOTIFICATIONS_LIVE to true in Config plus confirm the real REVIEWER_EMAILS list. Until then the workflow builds every email and drops it at the guard. Still nothing that lets the workflow set status, and nothing on OCR.
+Merge on SHIP. Commit coming with the repo re-sync (40 nodes), changelog entry, and updated scripts. Still nothing that lets the workflow set status, nothing on OCR.
