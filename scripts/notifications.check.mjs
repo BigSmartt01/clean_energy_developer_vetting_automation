@@ -1,0 +1,135 @@
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pkg from './notifications.js';
+const {
+  escapeHtml,
+  buildApplicantReason,
+  buildApplicantEmail,
+  filterDigestRows,
+  badgeFor,
+  reasonSummaryFor,
+  buildDigestEmail,
+} = pkg;
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const applicantTemplate = fs.readFileSync(path.join(dir, '..', 'templates', 'applicant_decision_email.html'), 'utf8');
+const digestTemplate = fs.readFileSync(path.join(dir, '..', 'templates', 'reviewer_digest_email.html'), 'utf8');
+const rowTemplate = fs.readFileSync(path.join(dir, '..', 'templates', 'reviewer_digest_row.html'), 'utf8');
+
+let n = 0;
+function check(name, cond) {
+  n += 1;
+  assert.ok(cond, 'FAILED: ' + name);
+  console.log('ok ' + n + ' - ' + name);
+}
+
+// 1. HTML escaping covers the interpolated fields
+check('escapeHtml encodes angle brackets, ampersand, quotes',
+  escapeHtml('<a href="x">&') === '&lt;a href=&quot;x&quot;&gt;&amp;');
+
+// 2. Reviewer note takes priority verbatim, even on Rejected
+check('review_note wins verbatim over mapping',
+  buildApplicantReason({ status: 'Rejected', review_note: 'Met the chief on site, papers check out.', eligibility_reason: 'capacity 3kW below 5kW minimum' })
+  === 'Met the chief on site, papers check out.');
+
+// 3. Approved without note uses the approved default
+check('approved without note uses default line',
+  buildApplicantReason({ status: 'Approved', review_note: '', eligibility_reason: 'capacity 12kW meets 5kW minimum, licensed, confidence 0.9 at or above 0.6' })
+  === 'Your submission met our eligibility criteria for project capacity and licensing.');
+
+// 4-6. Rejected mapping for each Fail condition and both together
+check('capacity fail maps to capacity sentence only',
+  buildApplicantReason({ status: 'Rejected', review_note: ' ', eligibility_reason: 'capacity 3kW below 5kW minimum' })
+  === 'The stated project capacity did not meet our minimum capacity requirement for this program.');
+check('licensing fail maps to licensing sentence only',
+  buildApplicantReason({ status: 'Rejected', review_note: '', eligibility_reason: 'licensing_status is unlicensed' })
+  === 'We were unable to confirm an active license or permit for this project.');
+check('both fails combine both sentences in order',
+  buildApplicantReason({ status: 'Rejected', review_note: '', eligibility_reason: 'capacity 3kW below 5kW minimum; licensing_status is unlicensed' })
+  === 'The stated project capacity did not meet our minimum capacity requirement for this program. We were unable to confirm an active license or permit for this project.');
+
+// 7. Unknown reason falls back to generic line, never leaks raw internal phrasing
+const fallback = buildApplicantReason({ status: 'Rejected', review_note: '', eligibility_reason: 'something unexpected 12kW 0.42' });
+check('unknown reason falls back without leaking raw text',
+  fallback === 'Your submission did not meet our eligibility requirements for this program. Please reply to this email if you would like more information.');
+
+// 8-9. Full email fill per status, no tokens left, values escaped
+const approved = buildApplicantEmail({
+  status: 'Approved', developer_name: 'Adaeze Okafor', organization: 'Sun & Sons',
+  project_type: 'Solar mini-grid', application_id: 'APP-1', review_note: '', eligibility_reason: 'pass line',
+}, applicantTemplate);
+check('approved email uses green banner and heading, escapes org, no tokens left',
+  approved.subject.includes('Approved')
+  && approved.html.includes('#16a34a')
+  && approved.html.includes('Application Approved')
+  && approved.html.includes('Sun &amp; Sons')
+  && !approved.html.includes('{{'));
+const rejected = buildApplicantEmail({
+  status: 'Rejected', developer_name: 'Tunde <b>Bello</b>', organization: 'Harmattan Power',
+  project_type: 'Off-grid', application_id: 'APP-2', review_note: '', eligibility_reason: 'licensing_status is unlicensed',
+}, applicantTemplate);
+check('rejected email uses measured banner, not-approved heading, escapes name, no tokens left',
+  rejected.html.includes('#b45309')
+  && rejected.html.includes('Application Not Approved')
+  && rejected.html.includes('Tunde &lt;b&gt;Bello&lt;/b&gt;')
+  && rejected.html.includes('We were unable to confirm an active license')
+  && !rejected.html.includes('{{'));
+
+// 10. Digest filter keeps exactly the rows needing attention
+const mix = [
+  { application_id: 'A1', status: 'Pending Review', is_sample: '', eligibility_result: 'Fail', eligibility_reason: 'capacity 3kW below 5kW minimum', risk_level: 'Medium', risk_reason: 'm' },
+  { application_id: 'A2', status: 'Pending Review', is_sample: '', eligibility_result: 'Needs Review', eligibility_reason: 'unclear', risk_level: 'Low', risk_reason: '' },
+  { application_id: 'A3', status: 'Pending Review', is_sample: '', eligibility_result: 'Pass', eligibility_reason: 'clean', risk_level: 'High', risk_reason: 'mismatch 94.9%' },
+  { application_id: 'A4', status: 'Pending Review', is_sample: '', eligibility_result: 'Pass', eligibility_reason: 'clean', risk_level: 'Low', risk_reason: '' },
+  { application_id: 'A5', status: 'Approved', is_sample: '', eligibility_result: 'Fail', eligibility_reason: 'x', risk_level: 'High', risk_reason: 'y' },
+  { application_id: 'A6', status: 'Pending Review', is_sample: 'TRUE', eligibility_result: 'Fail', eligibility_reason: 'x', risk_level: 'High', risk_reason: 'y' },
+  { application_id: '', status: 'Pending Review', is_sample: '', eligibility_result: 'Fail', eligibility_reason: 'x', risk_level: '', risk_reason: '' },
+];
+const kept = filterDigestRows(mix).map((r) => r.application_id);
+check('digest filter keeps Fail, Needs Review, High risk pending rows only',
+  JSON.stringify(kept) === JSON.stringify(['A1', 'A2', 'A3']));
+
+// 11. Badge priority: High risk beats Fail, colors match spec
+check('badge priority high red, needs-review amber, fail amber',
+  badgeFor(mix[2]).text === 'High risk' && badgeFor(mix[2]).color === '#dc2626'
+  && badgeFor(mix[1]).text === 'Needs review' && badgeFor(mix[1]).color === '#d97706'
+  && badgeFor(mix[0]).text === 'Fail' && badgeFor(mix[0]).color === '#d97706');
+
+// 12. Reason summary appends risk_reason only for High risk rows
+check('reason summary appends risk only on High',
+  reasonSummaryFor(mix[2]) === 'clean; mismatch 94.9%'
+  && reasonSummaryFor(mix[0]) === 'capacity 3kW below 5kW minimum');
+
+// 13-14. Digest build: counts, pluralization, blocks, sheet link, no tokens left
+const digest = buildDigestEmail(
+  filterDigestRows(mix).map((r) => ({ ...r, developer_name: 'Dev ' + r.application_id, organization: 'Org', project_type: 'Solar' })),
+  rowTemplate, digestTemplate, 'https://example.test/sheet');
+check('digest of 3 rows has plural subject, 3 blocks, sheet link, no tokens left',
+  digest.subject === '3 applications awaiting review - Clean Energy Developer Vetting digest'
+  && digest.row_count === 3
+  && digest.html.includes('3 applications awaiting review')
+  && (digest.html.match(/High risk|Needs review|Fail/g) || []).length >= 3
+  && digest.html.includes('https://example.test/sheet')
+  && !digest.html.includes('{{'));
+const single = buildDigestEmail(
+  [{ application_id: 'A1', developer_name: 'Dev', organization: 'Org', project_type: 'Solar', eligibility_result: 'Fail', eligibility_reason: 'r', risk_level: 'Medium', risk_reason: '' }],
+  rowTemplate, digestTemplate, 'https://example.test/sheet');
+check('digest of 1 row uses singular heading',
+  single.subject === '1 application awaiting review - Clean Energy Developer Vetting digest'
+  && single.html.includes('1 application awaiting review'));
+
+// 15. Empty digest builds nothing so no email is sent
+check('empty digest returns null (send nothing)',
+  buildDigestEmail([], rowTemplate, digestTemplate, 'https://example.test/sheet') === null);
+
+// 16. Reviewer note with markup is escaped in the final HTML
+const injected = buildApplicantEmail({
+  status: 'Approved', developer_name: 'Dev', organization: 'Org',
+  project_type: 'Solar', application_id: 'APP-9', review_note: '<script>alert(1)</script>', eligibility_reason: '',
+}, applicantTemplate);
+check('verbatim reviewer note is HTML-escaped in output',
+  injected.html.includes('&lt;script&gt;') && !injected.html.includes('<script>alert'));
+
+console.log('ALL PASS (' + n + ' assertions)');

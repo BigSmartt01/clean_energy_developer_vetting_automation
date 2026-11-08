@@ -1,80 +1,65 @@
-# Pipeline changes: Phase 3 approval gate
+# Pipeline changes: Phase 4 notifications
 
 ## What changed (this turn)
 
-Human approval decisions detected in the sheet and logged to Audit Log.
-The workflow still never sets status itself. No notifications, no OCR.
+Two email flows on the live workflow, both gated by NOTIFICATIONS_LIVE=false
+until Ayodele signs off the draft copy. The workflow still never sets status.
 
-1. No new trigger node. The Google Sheets Trigger needs a
-   `googleSheetsTriggerOAuth2Api` credential this instance does not have
-   (only `googleSheetsOAuth2Api`), so the approval check rides the existing
-   Every-5-Minutes schedule as a separate branch off Config: Config ->
-   Read Applications for Approvals -> Filter Approval Decisions ->
-   Read Audit Log (executeOnce) -> Filter Unlogged Approvals ->
-   Append Approval Rows. Runs on every scheduled and manual execution,
-   independent of TEST_MODE.
-2. Filter Approval Decisions keeps rows where status is exactly "Approved"
-   or "Rejected", is_sample is not TRUE, application_id non-blank.
-   Pending Review and blank-status rows never pass.
-3. Filter Unlogged Approvals reads decisions via
-   `$('Filter Approval Decisions')` and Audit Log rows via `$input`,
-   builds the set of application_ids already carrying stage "approval",
-   emits only unlogged decisions. Repeated edits or re-fires never
-   duplicate. Empty decisions stop the branch before Read Audit Log
-   (zero-item safety, no IF gate needed).
-4. Append Approval Rows: one row per newly detected decision, stage
-   "approval", decision_source "Human", timestamp shared per execution,
-   notes blank. detail = "status set to <status> by <reviewed_by>[:
-   <review_note>]". Blank reviewed_by logs "(reviewer not recorded)",
-   blank review_note omits the suffix. Nothing blocks a human decision.
-5. Update Application Row untouched: status still hardcoded Pending
-   Review on the main path, reviewed_by and review_note never written
-   by the workflow.
+1. Config gains REVIEWER_EMAILS (list, placeholder [bigsmartt@protonmail.com]),
+   APPLICANT_EMAIL_CC_REVIEWERS (true), NOTIFICATIONS_LIVE (false).
+2. Filter Unlogged Approvals now passes full decision context downstream
+   (developer_email, organization, project_type, status, reviewer, note,
+   eligibility_reason). Approval Audit Log shape unchanged.
+3. Applicant chain off Append Approval Rows: Build Applicant Email ->
+   Notifications Live? (IF on send_allowed) -> Send Applicant Email (Gmail,
+   credential "Gmail account"). Reason: reviewer note verbatim, else the
+   deterministic capacity/licensing mapping, else the approved default or
+   generic fallback. CC goes to REVIEWER_EMAILS when the toggle is on.
+   send_allowed is false unless NOTIFICATIONS_LIVE is true and a recipient
+   exists, so the Gmail node never executes pre-approval.
+4. Digest chain off a new Daily 08:00 Digest schedule trigger: Read
+   Applications for Digest -> Filter Digest Rows (Pending Review, not sample,
+   Fail/Needs Review/High risk) -> Build Digest Email (executeOnce, emits one
+   item or zero) -> Digest Live? -> Send Digest Email (Gmail, same
+   credential). Empty digest emits zero items, no email is sent.
+5. Templates moved to templates/ per spec paths (identical copies of the
+   architect originals in docs/). Node jsCode mirrors the templates inline
+   because n8n cannot read repo files at runtime; scripts/notifications.js
+   is the tested reference, re-sync nodes when templates change.
+6. Groups: Approval Gate gains the three applicant nodes, new Digest group
+   for the five digest nodes. Daily trigger stays ungrouped per n8n rule.
 
-## Test evidence (executions 201, 204, 205, manual, success, 2026-11-08)
+## Test evidence (executions 208/211, manual, success, 2026-11-08)
 
-- Baseline execution 201 on the live sheet: zero decided rows,
-  Filter Approval Decisions emitted 0 items, chain stopped cleanly,
-  nothing appended.
-- Branch test execution 204 with pinned Applications row (Approved,
-  reviewer phase3-test@example.com, note present) and pinned Audit Log
-  holding only Phase 2 stages: Filter emitted 1 decision, unlogged
-  filter emitted 1 row with detail "status set to Approved by
-  phase3-test@example.com: capacity and licensing both verified",
-  stage approval, Human, notes blank.
-- Idempotency execution 205 with the same Applications pin but Audit Log
-  pin now including the approval entry: Filter Unlogged Approvals
-  emitted 0 items. Second fire appends nothing.
-- Local logic checks: scripts/approvalGate.js holds the tested reference
-  logic; scripts/approvalGate.check.mjs covers decided filter, unlogged
-  filter, detail with/without reviewer and note, skip of logged ids.
-  ALL PASS.
-- Temp workflows (Approval Branch Test, Fixture Setter) archived after
-  testing. The SDK-built fixture setter failed with a task-runner
-  sandbox error on its Code node, so the live fixture row was never
-  touched; all live evidence above comes from pinned branch tests plus
-  the real-sheet baseline. Fixture row stays Pending Review.
-
-## Retest path (unchanged)
-
-- Config carries TEST_MODE true plus TEST_APPLICATION_ID
-  9f58adc9-79fb-4903-b189-381a9492a7e6. The approval branch ignores
-  TEST_MODE by design (it always scans the full sheet). No new flag.
+- Local: node scripts/notifications.check.mjs, 16 assertions ALL PASS.
+- Execution 208 (applicant): pinned Approved row with reviewer note.
+  Build Applicant Email produced green banner, verbatim reason, escaped org
+  (Test &lt;Org&gt; &amp; Sons), CC bigsmartt@protonmail.com, send_allowed
+  false. Notifications Live? routed to the false output. Gmail not executed.
+- Execution 211 (digest): pinned Fail + High + clean rows. Filter kept the
+  Fail and High rows, dropped the clean row. Build produced a 2-row digest
+  with amber Fail and red High risk badges, risk_reason appended on the High
+  row, correct sheet link. Digest Live? routed false. Gmail not executed.
+- Note: execution 206 fired the live main path (re-processed the fixture,
+  one AI call, audit rows written, today's Phase 2 pattern). No notification
+  path executed in any live run; NOTIFICATIONS_LIVE stayed false throughout.
 
 ## Files touched
 
-- Live n8n workflow 906t7WmLpmNY2SuW (30 nodes)
-- workflows/Clean Energy Developer Vetting.json (re-synced with live ids, positions, and Phase 3 nodes)
-- workflows/approval_branch_test.sdk.ts (temp builder source, kept for reference)
-- scripts/approvalGate.js (reference logic, tested)
-- scripts/approvalGate.check.mjs (local simulation, PASS)
+- Live n8n workflow 906t7WmLpmNY2SuW (39 nodes)
+- workflows/Clean Energy Developer Vetting.json (re-synced from live, 39 nodes)
+- templates/applicant_decision_email.html (new, per spec path)
+- templates/reviewer_digest_email.html (new, per spec path)
+- templates/reviewer_digest_row.html (new, per spec path)
+- scripts/notifications.js (reference logic, tested)
+- scripts/notifications.check.mjs (local simulation, PASS)
 - docs/changelog.md
-- .pipeline/changes.md, test-results.md, review.md
+- .pipeline/spec.md, changes.md, test-results.md, review.md
 - grok.md (implementer status)
-- AGENTS.md (Applications columns now include reviewed_by, review_note)
 
 ## Config
 
 MIN_CAPACITY_KW 5, review threshold 0.6, high floor 0.75, mismatch bands
-20/50, TEST_MODE true for the fixture row. Still no notifications,
-no OCR.
+20/50, TEST_MODE true for the fixture. New: REVIEWER_EMAILS placeholder,
+APPLICANT_EMAIL_CC_REVIEWERS true, NOTIFICATIONS_LIVE false. Still no OCR.
+Still nothing that lets the workflow set status.

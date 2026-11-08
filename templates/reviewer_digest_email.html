@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{SUBJECT}}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f5f7;padding:32px 0;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
+
+          <!-- Banner -->
+          <tr>
+            <td style="background-color:#1f2937;padding:28px 32px;">
+              <p style="margin:0;color:#ffffff;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.85;">Clean Energy Developer Vetting</p>
+              <h1 style="margin:8px 0 0;color:#ffffff;font-size:22px;font-weight:700;">{{ROW_COUNT}} application{{PLURAL_S}} awaiting review</h1>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:24px 32px 8px;">
+              <p style="margin:0 0 20px;color:#374151;font-size:14px;line-height:1.6;">Daily digest of applications currently Pending Review that failed eligibility, need review, or scored High risk. Open the tracker to act.</p>
+            </td>
+          </tr>
+
+          <!-- Rows -->
+          <tr>
+            <td style="padding:0 32px 24px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                {{ROW_BLOCKS}}
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:0 32px 28px;">
+              <a href="{{SHEET_URL}}" style="display:inline-block;background-color:#1f2937;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 20px;border-radius:6px;">Open the tracker</a>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

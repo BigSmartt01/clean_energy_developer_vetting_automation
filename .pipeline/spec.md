@@ -1,64 +1,61 @@
-# Pipeline spec: Phase 3 approval gate
+# Pipeline spec: Phase 4 notifications
 
-Working copy. Durable record: `docs/phase3_approval_gate.md`. On conflict the docs file wins.
+Working copy. Durable record: `docs/phase4_notifications.md`. On conflict the docs file wins.
 
 ## Scope
 
-Detect a human setting status to Approved/Rejected in Applications and log
-it to Audit Log as a Human decision. The workflow still never sets status
-itself. No notifications, no OCR.
+Two email flows, both HTML from maintained template files. Neither flow sets
+status, approves, rejects, or auto-escalates anything.
 
-## Sheet changes (already made by the architect, do not redo)
+1. Applicant decision email: fired off Filter Unlogged Approvals output, after
+   Append Approval Rows succeeds. Same idempotent dedupe, no second source.
+2. Reviewer digest: once-daily 08:00 trigger, separate branch. Pending Review
+   rows that are Fail, Needs Review, or High risk. Zero rows means no send.
 
-- Applications: `reviewed_by` (col S, text), `review_note` (col T, text, optional).
+## Reason mapping (deterministic Code lookup, no AI)
 
-## Trigger decision (implementer call, authorized by spec)
+1. review_note filled: used verbatim (HTML-escaped at fill time).
+2. Otherwise: capacity-below-minimum and licensing-unlicensed sentences from
+   eligibility_reason (both present: combined).
+3. Approved with no note: eligibility-criteria-met default.
+4. Anything else Rejected with no mapping: generic fallback, no raw internal
+   phrasing or confidence scores leak.
 
-No new trigger node. The Google Sheets Trigger would need a
-`googleSheetsTriggerOAuth2Api` credential this instance does not have (only
-`googleSheetsOAuth2Api`), and a second trigger complicates the run model.
-Instead the approval check rides the existing Every-5-Minutes schedule as a
-separate branch off Config: Config -> Read Applications for Approvals ->
-Filter Approval Decisions -> Read Audit Log -> Filter Unlogged Approvals ->
-Append Approval Rows. It runs on every scheduled and manual execution,
-independent of TEST_MODE (TEST_MODE only changes which row Select
-Unprocessed loads; the approval scan always reads the full sheet).
+Template: templates/applicant_decision_email.html. Approved: green banner,
+"Application Approved". Rejected: measured amber, "Application Not Approved".
+Filled: organization, project type, reference id, reason text (all escaped).
 
-## Rules
+## Digest mapping
 
-1. Filter Approval Decisions keeps rows where status is exactly "Approved"
-   or "Rejected", is_sample is not TRUE, and application_id is non-blank.
-   Pending Review and blank-status rows never pass.
-2. Filter Unlogged Approvals reads decisions via
-   `$('Filter Approval Decisions')` and Audit Log rows via `$input`. It
-   builds the set of application_ids already carrying stage "approval" and
-   emits only unlogged decisions. Repeated edits or re-fires never
-   duplicate. If Filter Approval Decisions emits nothing, the branch stops.
-3. One Audit Log append per newly detected decision: stage "approval",
-   decision_source "Human", timestamp = execution time shared across the
-   emitted items, notes blank. detail = "status set to <status> by
-   <reviewed_by>: <review_note>", review_note part omitted when blank.
-   Blank reviewed_by logs "(reviewer not recorded)" rather than blocking.
-4. Nothing else changes. Update Application Row mapping untouched (status
-   still hardcoded Pending Review on the main path; reviewed_by and
-   review_note are never written by the workflow).
-5. TEST_MODE / TEST_APPLICATION_ID reused for main-path retests. No new
-   flag. The approval branch ignores TEST_MODE by design.
+Row badges: High risk red, Needs Review amber, Fail amber. reason_summary is
+eligibility_reason plus risk_reason appended when risk is High (internal
+audience). Wrapped in templates/reviewer_digest_email.html, sent to
+REVIEWER_EMAILS. Sent from the live run only when Build Digest Email emits an
+item and the Digest Live? gate passes.
+
+## Config additions
+
+- REVIEWER_EMAILS (list, placeholder [bigsmartt@protonmail.com])
+- APPLICANT_EMAIL_CC_REVIEWERS (boolean, default true)
+- NOTIFICATIONS_LIVE (boolean, default false). False means build everything
+  but short-circuit both IF gates so no Gmail node executes. Ayodele flips to
+  true only after signing off the draft copy.
 
 ## Test plan
 
-- Local: scripts/approvalGate.js reference logic plus
-  scripts/approvalGate.check.mjs (decided-row filter, unlogged filter,
-  detail format with/without reviewer and note, idempotent skip). Must
+- Local: scripts/notifications.js reference logic plus
+  scripts/notifications.check.mjs (16 assertions: reason priority, mapping,
+  escaping, filter, badges, digest counts, null-on-empty, injection). Must
   print ALL PASS.
-- Live: temp setup workflow flips the fixture row to Approved with a test
-  reviewer, manual execution appends exactly one approval row, second
-  execution appends nothing (idempotent), fixture reset to Pending Review
-  afterward. Stale TEST approval entry in Audit Log documented, not
-  hidden.
+- Live: pinned branch tests on the 39-node workflow. Applicant chain:
+  pinned decided row with reviewer note, assert green banner, verbatim
+  reason, escaped org, CC set, Notifications Live? false output, Gmail not
+  executed. Digest chain: pinned mixed rows, assert Fail and High kept,
+  clean row dropped, badges and summary correct, Digest Live? false output,
+  empty-digest case emits nothing.
 
 ## Status
 
-Built live in n8n (workflow 906t7WmLpmNY2SuW, 30 nodes), tested green in
-executions 201/204/205 plus local script, temp workflows archived, repo
-JSON re-synced. Review recorded in `.pipeline/review.md`.
+Built live in n8n (workflow 906t7WmLpmNY2SuW, 39 nodes), tested green in
+executions 208/211 plus local script, repo JSON re-synced. Review recorded
+in `.pipeline/review.md`.

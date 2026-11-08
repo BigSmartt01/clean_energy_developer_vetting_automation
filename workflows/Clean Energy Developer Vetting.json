@@ -6,43 +6,42 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes",
-              "minutesInterval": 5
+              "field": "minutes"
             }
           ]
         }
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0001",
+      "id": "53258b86-1eda-40d2-b930-93ca4e7164d2",
       "name": "Every 5 Minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        400,
-        300
+        -96,
+        -32
       ]
     },
     {
       "parameters": {},
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0002",
-      "name": "When clicking ‘Execute workflow’",
+      "id": "7feee66d-ae1f-42bf-9b3a-2ef4787cb3a8",
+      "name": "When clicking \u00e2\u20ac\u02dcExecute workflow\u00e2\u20ac\u2122",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        400,
-        520
+        -96,
+        160
       ]
     },
     {
       "parameters": {
-        "jsCode": "return [{ json: { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, RISK_CONFIDENCE_HIGH_FLOOR: 0.75, RISK_CAPACITY_MISMATCH_MEDIUM_PCT: 20, RISK_CAPACITY_MISMATCH_HIGH_PCT: 50, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg', TEST_MODE: true, TEST_APPLICATION_ID: '9f58adc9-79fb-4903-b189-381a9492a7e6' } }];"
+        "jsCode": "return [{ json: { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, RISK_CONFIDENCE_HIGH_FLOOR: 0.75, RISK_CAPACITY_MISMATCH_MEDIUM_PCT: 20, RISK_CAPACITY_MISMATCH_HIGH_PCT: 50, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg', TEST_MODE: true, TEST_APPLICATION_ID: '9f58adc9-79fb-4903-b189-381a9492a7e6', REVIEWER_EMAILS: ['bigsmartt@protonmail.com'], APPLICANT_EMAIL_CC_REVIEWERS: true, NOTIFICATIONS_LIVE: false } }];"
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0003",
+      "id": "5d56748f-a38f-469e-b7c9-522602a413a2",
       "name": "Config",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        640,
-        400
+        128,
+        64
       ],
       "notes": "MIN_CAPACITY_KW is the Stage 3 eligibility threshold. Change it here only."
     },
@@ -60,91 +59,89 @@
         },
         "options": {}
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0004",
+      "id": "9a27df87-4b83-4355-851a-c47d57df9f0c",
       "name": "Read Applications",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        880,
-        400
+        416,
+        96
       ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "4Ief3qBET4FmcAo9",
           "name": "ayosmart Sheet"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "parameters": {
         "jsCode": "const cfg = $('Config').first().json; const rows = $input.all(); function isSample(v) { return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE'; } const riskCfg = { RISK_CONFIDENCE_HIGH_FLOOR: cfg.RISK_CONFIDENCE_HIGH_FLOOR, RISK_CAPACITY_MISMATCH_MEDIUM_PCT: cfg.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, RISK_CAPACITY_MISMATCH_HIGH_PCT: cfg.RISK_CAPACITY_MISMATCH_HIGH_PCT }; const testMode = cfg.TEST_MODE === true || String(cfg.TEST_MODE || '').trim().toUpperCase() === 'TRUE'; if (testMode) { const wanted = String(cfg.TEST_APPLICATION_ID || '').trim(); const found = rows.filter((item) => String(item.json.application_id || '').trim() === wanted); console.log('Select Unprocessed TEST_MODE: ' + found.length + ' row(s) for ' + wanted); return found.map((item) => ({ json: { ...item.json, status: '', MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD, ...riskCfg } })); } const pending = rows.filter((item) => { const j = item.json; if (isSample(j.is_sample)) return false; if (!String(j.application_id ?? '').trim()) return false; return String(j.status ?? '').trim() === ''; }); console.log('Select Unprocessed: ' + pending.length + ' of ' + rows.length + ' rows have blank status and are not samples'); return pending.map((item) => ({ json: { ...item.json, MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD, ...riskCfg } }));"
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0005",
+      "id": "3d0324b2-62c5-4533-955f-0eae6bcfea17",
       "name": "Select Unprocessed",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1120,
-        400
+        640,
+        96
       ]
     },
     {
       "parameters": {
         "options": {}
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0006",
+      "id": "826c4fb9-5a89-4cd8-8c12-32af115132b0",
       "name": "Loop Over Rows",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        1360,
-        400
+        880,
+        -32
       ]
     },
     {
       "parameters": {
         "jsCode": "function toFetchable(url) {\n  let m = String(url).match(/docs\\.google\\.com\\/document\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://docs.google.com/document/d/' + m[1] + '/export?format=txt';\n  m = String(url).match(/drive\\.google\\.com\\/file\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';\n  m = String(url).match(/drive\\.usercontent\\.google\\.com\\/download\\?id=([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';\n  m = String(url).match(/[?&]id=([a-zA-Z0-9_-]+)/);\n  if (m && /drive\\.google/.test(url)) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';\n  return url;\n}\nconst item = $input.first().json;\nconst urls = String(item.doc_urls || '').split(',').map((s) => s.trim()).filter(Boolean);\nif (!urls.length) {\n  return [{ json: { ...item, originalUrl: '', fetchUrl: '', skipDownload: true, docOk: false, docNote: 'no doc_urls provided' } }];\n}\nreturn urls.map((originalUrl) => {\n  const fetchUrl = toFetchable(originalUrl);\n  const skipDownload = !/^https?:\\/\\//i.test(fetchUrl);\n  return {\n    json: {\n      ...item,\n      originalUrl,\n      fetchUrl,\n      skipDownload,\n      docOk: false,\n      docNote: skipDownload ? 'not an http(s) URL' : ''\n    }\n  };\n});"
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0015",
+      "id": "84c7d5ae-85e2-4e6a-ad83-4d7338cec947",
       "name": "Split Doc URLs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1600,
-        300
+        1104,
+        -112
       ]
     },
     {
       "parameters": {
         "url": "={{ $json.fetchUrl }}",
         "options": {
-          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
           "response": {
             "response": {
               "fullResponse": true,
               "neverError": true,
-              "responseFormat": "file",
-              "outputPropertyName": "data"
+              "responseFormat": "file"
             }
           },
-          "redirect": {
-            "redirect": {
-              "followRedirects": true,
-              "maxRedirects": 5
-            }
-          }
+          "timeout": 20000
         }
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0016",
+      "id": "e37187d3-1447-4922-95f8-b5f1f783e158",
       "name": "Download File",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1840,
-        300
+        1328,
+        -112
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -156,32 +153,31 @@
     {
       "parameters": {
         "operation": "pdf",
-        "binaryPropertyName": "data",
         "options": {}
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0018",
+      "id": "bb91141c-650e-4a2b-bccc-23a1dd01f375",
       "name": "Extract PDF Text",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1,
       "position": [
-        2560,
-        220
+        2000,
+        -176
       ],
-      "continueOnFail": true,
       "alwaysOutputData": true,
+      "continueOnFail": true,
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "jsCode": "const packed = $input.first().json;\nconst docs = Array.isArray(packed.docs) ? packed.docs : [packed];\nconst base = docs[0] || packed;\nconst expected = String(base.doc_urls || '').split(',').map((s) => s.trim()).filter(Boolean);\nconst texts = [];\nconst notes = [];\nconst seen = new Set();\nfor (const j of docs) {\n  const url = j.originalUrl || '';\n  if (url) seen.add(url);\n  const t = String(j.docText || '').trim();\n  if (j.docOk && t.length >= 50) texts.push('SOURCE: ' + (url || 'document') + '\\n' + t);\n  else if (url) notes.push(url + ': ' + (j.docNote || 'unreadable'));\n}\nfor (const url of expected) {\n  if (!seen.has(url)) notes.push(url + ': missing from fetch path (no item reached Aggregate)');\n}\nconst app = { ...base };\ndelete app.docText;\ndelete app.docOk;\ndelete app.docNote;\ndelete app.fetchUrl;\ndelete app.originalUrl;\ndelete app.skipDownload;\ndelete app.isPdf;\ndelete app.docs;\nconsole.log('Fetch Documents: ' + texts.length + '/' + expected.length + ' readable for ' + app.developer_name);\nreturn [{ json: { ...app, documentText: texts.join('\\n\\n---\\n\\n'), fetchNotes: notes, fetchFailed: texts.length === 0 } }];"
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0007",
+      "id": "ed7544e2-be4d-4bbb-9b13-d66734cbfc1b",
       "name": "Fetch Documents",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3520,
-        300
+        2896,
+        -112
       ]
     },
     {
@@ -208,26 +204,26 @@
         },
         "options": {}
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0008",
+      "id": "efa67aad-04d0-475c-8693-454435995aee",
       "name": "Fetch Failed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1840,
-        300
+        3120,
+        -112
       ]
     },
     {
       "parameters": {
         "jsCode": "const item = $input.first().json;\nconst note = Array.isArray(item.fetchNotes) ? item.fetchNotes.join('; ') : 'documents unreachable';\nreturn [{ json: {\n  ...item,\n  extracted_capacity_kw: 'UNREADABLE',\n  extracted_certifications: 'UNREADABLE',\n  extracted_licensing_status: 'UNREADABLE',\n  extraction_confidence: 0,\n  parseNote: note\n} }];"
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0009",
+      "id": "8bf8bb03-a011-485b-b619-f5e1b960c3bf",
       "name": "Unreadable Fallback",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2080,
-        160
+        3696,
+        -208
       ]
     },
     {
@@ -240,59 +236,58 @@
         "messages": {
           "values": [
             {
-              "role": "system",
-              "content": "You extract structured facts from DOCUMENT TEXT only. Return valid JSON only, no markdown. Schema: {\"capacity_kw\": number or \"UNREADABLE\", \"capacity_confidence\": number 0-1, \"certifications\": string array or \"UNREADABLE\", \"certifications_confidence\": number 0-1, \"licensing_status\": \"licensed\" | \"unlicensed\" | \"unclear\" | \"UNREADABLE\", \"licensing_confidence\": number 0-1}. Rules: (1) If the text states installed or rated capacity in kW (for example \"Installed capacity: 12 kW\"), return that number. UNREADABLE only when no numeric capacity appears. (2) licensing_status is licensed if the text says the developer is licensed or \"Licensing status: licensed\"; unlicensed if it says unlicensed or no permit; unclear only if licensing is mentioned but cannot be classified; UNREADABLE if licensing is not mentioned. (3) certifications: list names found; empty array if the text says none listed; UNREADABLE only if documents could not be read. (4) Explicit phrases in the text should have confidence 0.7 or higher. Never invent figures that are not in the document. The form stated capacity_kw is context only, not a substitute for document evidence."
+              "content": "You extract structured facts from DOCUMENT TEXT only. Return valid JSON only, no markdown. Schema: {\"capacity_kw\": number or \"UNREADABLE\", \"capacity_confidence\": number 0-1, \"certifications\": string array or \"UNREADABLE\", \"certifications_confidence\": number 0-1, \"licensing_status\": \"licensed\" | \"unlicensed\" | \"unclear\" | \"UNREADABLE\", \"licensing_confidence\": number 0-1}. Rules: (1) If the text states installed or rated capacity in kW (for example \"Installed capacity: 12 kW\"), return that number. UNREADABLE only when no numeric capacity appears. (2) licensing_status is licensed if the text says the developer is licensed or \"Licensing status: licensed\"; unlicensed if it says unlicensed or no permit; unclear only if licensing is mentioned but cannot be classified; UNREADABLE if licensing is not mentioned. (3) certifications: list names found; empty array if the text says none listed; UNREADABLE only if documents could not be read. (4) Explicit phrases in the text should have confidence 0.7 or higher. Never invent figures that are not in the document. The form stated capacity_kw is context only, not a substitute for document evidence.",
+              "role": "system"
             },
             {
-              "role": "user",
               "content": "=Developer: {{ $json.developer_name }}\nOrganization: {{ $json.organization }}\nStated capacity_kw: {{ $json.capacity_kw }}\nProject type: {{ $json.project_type }}\nFetch notes: {{ JSON.stringify($json.fetchNotes) }}\n\nDocument text:\n{{ $json.documentText }}\n\nReturn the JSON object only."
             }
           ]
         },
         "options": {}
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0010",
+      "id": "6064e7df-5c3a-4b43-9093-c68c70d25d57",
       "name": "Extract Document Fields",
       "type": "@n8n/n8n-nodes-langchain.anthropic",
       "typeVersion": 1,
       "position": [
-        2080,
-        440
+        3344,
+        -16
       ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 3000,
       "credentials": {
         "anthropicApi": {
           "id": "wagGoxAAxMzSHxoA",
           "name": "BrewKeg - Claude"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "parameters": {
         "jsCode": "function extractAiText(ai) {\n  if (ai == null) return '';\n  if (typeof ai === 'string') return ai;\n  if (typeof ai.text === 'string' && ai.text.trim()) return ai.text;\n  if (typeof ai.output === 'string' && ai.output.trim()) return ai.output;\n  if (typeof ai.content === 'string' && ai.content.trim()) return ai.content;\n  if (Array.isArray(ai.content)) {\n    return ai.content.map((p) => {\n      if (typeof p === 'string') return p;\n      return p.text || p.content || '';\n    }).join('\\n');\n  }\n  if (ai.message) return extractAiText(ai.message);\n  if (ai.response) return extractAiText(ai.response);\n  if (Array.isArray(ai.messages) && ai.messages.length) return extractAiText(ai.messages[ai.messages.length - 1]);\n  return '';\n}\nconst prev = $('Fetch Documents').first().json;\nconst ai = $input.first().json;\nlet parsed = {};\nif (ai && (ai.capacity_kw != null || ai.licensing_status != null || ai.certifications != null)) {\n  parsed = ai;\n} else {\n  let raw = extractAiText(ai);\n  raw = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\n  try {\n    const start = raw.indexOf('{');\n    const end = raw.lastIndexOf('}');\n    parsed = JSON.parse(start >= 0 ? raw.slice(start, end + 1) : raw);\n  } catch (err) {\n    parsed = {};\n  }\n}\nfunction clamp(n) {\n  const x = Number(n);\n  if (!Number.isFinite(x)) return 0;\n  return Math.min(1, Math.max(0, x));\n}\nfunction fieldOrUnreadable(value) {\n  if (value == null || value === '') return 'UNREADABLE';\n  if (Array.isArray(value)) return value.length ? value.join(', ') : 'UNREADABLE';\n  return value;\n}\nconst capacity = fieldOrUnreadable(parsed.capacity_kw);\nconst certs = fieldOrUnreadable(parsed.certifications);\nconst license = fieldOrUnreadable(parsed.licensing_status);\nconst c1 = parsed.capacity_kw == null || parsed.capacity_kw === 'UNREADABLE' ? 0 : clamp(parsed.capacity_confidence);\nconst c2 = parsed.certifications == null || parsed.certifications === 'UNREADABLE' ? 0 : clamp(parsed.certifications_confidence);\nconst c3 = parsed.licensing_status == null || parsed.licensing_status === 'UNREADABLE' ? 0 : clamp(parsed.licensing_confidence);\nconst extraction_confidence = Math.min(c1, c2, c3);\nconst parseOk = parsed.capacity_kw != null || parsed.licensing_status != null || parsed.certifications != null;\nreturn [{ json: {\n  ...prev,\n  extracted_capacity_kw: capacity,\n  extracted_certifications: certs,\n  extracted_licensing_status: license,\n  extraction_confidence,\n  parseNote: parseOk ? '' : 'AI output was not valid JSON'\n} }];"
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0011",
+      "id": "2acd9fb2-452f-44bb-a8ce-156243624d14",
       "name": "Parse Extraction",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2320,
-        440
+        3696,
+        -16
       ]
     },
     {
       "parameters": {
         "jsCode": "function toNumberOrNull(value) {\n  if (value == null || value === '') return null;\n  if (typeof value === 'number' && Number.isFinite(value)) return value;\n  const s = String(value).replace(/,/g, '').replace(/\\s*kW\\s*$/i, '').trim();\n  if (!s || /^unreadable$/i.test(s)) return null;\n  const n = Number(s);\n  return Number.isFinite(n) ? n : null;\n}\nfunction isUnreadable(value) {\n  return String(value ?? '').trim().toUpperCase() === 'UNREADABLE';\n}\nfunction clampConfidence(value) {\n  const n = Number(value);\n  if (!Number.isFinite(n)) return 0;\n  if (n < 0) return 0;\n  if (n > 1) return 1;\n  return n;\n}\nconst item = $input.first().json;\nconst minKw = Number(item.MIN_CAPACITY_KW);\nconst reviewBelow = Number(item.CONFIDENCE_REVIEW_THRESHOLD);\nconst capacityRaw = item.extracted_capacity_kw;\nconst certsRaw = item.extracted_certifications;\nconst licenseRaw = String(item.extracted_licensing_status || '').trim().toLowerCase();\nconst confidence = clampConfidence(item.extraction_confidence);\nconst failReasons = [];\nconst reviewReasons = [];\nconst anyUnreadable = isUnreadable(capacityRaw) || isUnreadable(certsRaw) || isUnreadable(item.extracted_licensing_status);\nif (anyUnreadable) reviewReasons.push('one or more extracted fields are UNREADABLE');\nconst capacity = toNumberOrNull(capacityRaw);\nif (!isUnreadable(capacityRaw) && capacity == null) reviewReasons.push('extracted_capacity_kw is not a number');\nelse if (capacity != null && capacity < minKw) failReasons.push('capacity ' + capacity + 'kW below ' + minKw + 'kW minimum');\nif (licenseRaw === 'unlicensed') failReasons.push('licensing_status is unlicensed');\nelse if (licenseRaw === 'unclear' || licenseRaw === '') reviewReasons.push('licensing_status is unclear');\nelse if (licenseRaw !== 'licensed' && !isUnreadable(item.extracted_licensing_status)) reviewReasons.push('licensing_status \\'' + licenseRaw + '\\' is not a known value');\nif (confidence < reviewBelow) reviewReasons.push('extraction_confidence ' + confidence + ' below ' + reviewBelow + ' threshold');\nif (item.parseNote) reviewReasons.push(String(item.parseNote));\nlet eligibility_result;\nlet eligibility_reason;\nif (failReasons.length) {\n  eligibility_result = 'Fail';\n  eligibility_reason = failReasons.concat(reviewReasons).join('; ');\n} else if (reviewReasons.length) {\n  eligibility_result = 'Needs Review';\n  eligibility_reason = reviewReasons.join('; ');\n} else {\n  eligibility_result = 'Pass';\n  eligibility_reason = 'capacity ' + capacity + 'kW meets ' + minKw + 'kW minimum, licensed, confidence ' + confidence + ' at or above ' + reviewBelow;\n}\nreturn [{ json: { ...item, eligibility_result, eligibility_reason, status: 'Pending Review' } }];"
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0012",
+      "id": "6f09ee07-d866-4a8f-978a-a88b6b528986",
       "name": "Eligibility Filter",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2560,
-        300
+        3920,
+        -112
       ]
     },
     {
@@ -318,9 +313,9 @@
             "extraction_confidence": "={{ $json.extraction_confidence }}",
             "eligibility_result": "={{ $json.eligibility_result }}",
             "eligibility_reason": "={{ $json.eligibility_reason }}",
+            "status": "Pending Review",
             "risk_level": "={{ $json.risk_level }}",
-            "risk_reason": "={{ $json.risk_reason }}",
-            "status": "Pending Review"
+            "risk_reason": "={{ $json.risk_reason }}"
           },
           "matchingColumns": [
             "application_id"
@@ -424,36 +419,36 @@
           "cellFormat": "USER_ENTERED"
         }
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0013",
+      "id": "84b79b33-9fb1-46ee-9188-db34cbeb99c0",
       "name": "Update Application Row",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2800,
-        300
+        4432,
+        96
       ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "4Ief3qBET4FmcAo9",
           "name": "ayosmart Sheet"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "notes": "status is hardcoded to Pending Review. Never write Approved or Rejected in this phase."
     },
     {
       "parameters": {
-        "jsCode": "function stripHtml(s) {\n  return String(s || '').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n}\nlet splitItems = [];\ntry { splitItems = $('Split Doc URLs').all(); } catch (e) { splitItems = []; }\nconst splitByUrl = {};\nfor (const s of splitItems) {\n  const j = (s && s.json) || {};\n  if (j.originalUrl && !splitByUrl[j.originalUrl]) splitByUrl[j.originalUrl] = j;\n}\nconst items = $input.all();\nconst claimed = new Set();\nfor (const it of items) {\n  const u = (it.json && it.json.originalUrl) || '';\n  if (u) claimed.add(u);\n}\nconst unclaimed = splitItems.map((s) => (s.json && s.json.originalUrl) || '').filter((u) => u && !claimed.has(u));\nlet fallbackIdx = 0;\nconst results = [];\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const json = item.json || {};\n  let split = (json.originalUrl && splitByUrl[json.originalUrl]) || null;\n  if (!split && unclaimed.length) {\n    const url = unclaimed.length === 1 ? unclaimed[0] : unclaimed[fallbackIdx++ % unclaimed.length];\n    split = splitByUrl[url] || {};\n  }\n  if (!split) {\n    try { split = $('Split Doc URLs').item.json || {}; } catch (e) { split = {}; }\n  }\n  const originalUrl = json.originalUrl || split.originalUrl || '';\n  let text = '';\n  let note = '';\n  if (json.error || json.downloadError) {\n    const e = json.downloadError || json.error;\n    note = String((e && e.message) || e);\n  }\n  const extracted = json.text ?? json.extractedText;\n  if (typeof extracted === 'string') text = extracted.replace(/\\s+/g, ' ').trim();\n  if (text.length < 50 && item.binary) {\n    const keys = Object.keys(item.binary);\n    for (const key of keys) {\n      try {\n        const buf = await this.helpers.getBinaryDataBuffer(i, key);\n        const raw = buf.toString('utf8');\n        if (raw.startsWith('%PDF')) {\n          note = note || 'PDF bytes with no extracted text layer';\n          continue;\n        }\n        const stripped = stripHtml(raw);\n        if (/accounts\\.google|virus scan|confirm the file is safe|download anyway/i.test(stripped)) {\n          note = 'Drive download returned HTML interstitial, not file bytes';\n          text = '';\n          break;\n        }\n        if (stripped.length > text.length) text = stripped;\n      } catch (err) {\n        note = note || String(err.message || err);\n      }\n    }\n  }\n  if (text.length < 50 && typeof json.body === 'string') {\n    const stripped = stripHtml(json.body);\n    if (stripped.length > text.length) text = stripped;\n  }\n  if (text.length < 50 && json._byteLength != null && !item.binary) {\n    note = note || ('binary payload missing at Normalize (Detect saw ' + json._byteLength + ' bytes)');\n  }\n  const ok = text.length >= 50;\n  results.push({ json: { ...split, ...json, originalUrl, docText: ok ? text.slice(0, 12000) : '', docOk: ok, docNote: ok ? '' : (note || (text ? 'text under 50 characters' : 'empty body')), contentType: json.contentType || '', isPdf: !!json.isPdf }, pairedItem: { item: i } });\n}\nreturn results;\n"
+        "jsCode": "function stripHtml(s) {\n  return String(s || '').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n}\nlet splitItems = [];\ntry { splitItems = $('Split Doc URLs').all(); } catch (e) { splitItems = []; }\nconst splitByUrl = {};\nfor (const s of splitItems) {\n  const j = (s && s.json) || {};\n  if (j.originalUrl && !splitByUrl[j.originalUrl]) splitByUrl[j.originalUrl] = j;\n}\nconst items = $input.all();\nconst claimed = new Set();\nfor (const it of items) {\n  const u = (it.json && it.json.originalUrl) || '';\n  if (u) claimed.add(u);\n}\nconst unclaimed = splitItems.map((s) => (s.json && s.json.originalUrl) || '').filter((u) => u && !claimed.has(u));\nlet fallbackIdx = 0;\nconst results = [];\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const json = item.json || {};\n  let split = (json.originalUrl && splitByUrl[json.originalUrl]) || null;\n  if (!split && unclaimed.length) {\n    const url = unclaimed.length === 1 ? unclaimed[0] : unclaimed[fallbackIdx++ % unclaimed.length];\n    split = splitByUrl[url] || {};\n  }\n  if (!split) {\n    try { split = $('Split Doc URLs').item.json || {}; } catch (e) { split = {}; }\n  }\n  const originalUrl = json.originalUrl || split.originalUrl || '';\n  let text = '';\n  let note = '';\n  if (json.error || json.downloadError) {\n    const e = json.downloadError || json.error;\n    note = String((e && e.message) || e);\n  }\n  const extracted = json.text ?? json.extractedText;\n  if (typeof extracted === 'string') text = extracted.replace(/\\s+/g, ' ').trim();\n  if (text.length < 50 && item.binary) {\n    const keys = Object.keys(item.binary);\n    for (const key of keys) {\n      try {\n        const buf = await this.helpers.getBinaryDataBuffer(i, key);\n        const raw = buf.toString('utf8');\n        if (raw.startsWith('%PDF')) {\n          note = note || 'PDF bytes with no extracted text layer';\n          continue;\n        }\n        const stripped = stripHtml(raw);\n        if (/accounts\\.google|virus scan|confirm the file is safe|download anyway/i.test(stripped)) {\n          note = 'Drive download returned HTML interstitial, not file bytes';\n          text = '';\n          break;\n        }\n        if (stripped.length > text.length) text = stripped;\n      } catch (err) {\n        note = note || String(err.message || err);\n      }\n    }\n  }\n  if (text.length < 50 && typeof json.body === 'string') {\n    const stripped = stripHtml(json.body);\n    if (stripped.length > text.length) text = stripped;\n  }\n  if (text.length < 50 && json._byteLength != null && !item.binary) {\n    note = note || ('binary payload missing at Normalize (Detect saw ' + json._byteLength + ' bytes)');\n  }\n  const ok = text.length >= 50;\n  results.push({ json: { ...split, ...json, originalUrl, docText: ok ? text.slice(0, 12000) : '', docOk: ok, docNote: ok ? '' : (note || (text ? 'text under 50 characters' : 'empty body')), contentType: json.contentType || '', isPdf: !!json.isPdf }, pairedItem: { item: i } });\n}\nreturn results;"
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0019",
+      "id": "39179800-6a6c-4b59-bb59-2689b4ecdcd6",
       "name": "Normalize Doc Text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2800,
-        300
+        2448,
+        -112
       ]
     },
     {
@@ -462,26 +457,26 @@
         "destinationFieldName": "docs",
         "options": {}
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0023",
+      "id": "c82e9832-0c9a-494b-9d06-d8d62c6306c1",
       "name": "Aggregate Docs",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        3280,
-        300
+        2672,
+        -112
       ]
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\nlet splitItems = [];\ntry { splitItems = $('Split Doc URLs').all(); } catch (e) { splitItems = []; }\nconst results = [];\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const splitJson = (splitItems[i] && splitItems[i].json) || {};\n  const json = { ...splitJson, ...item.json };\n  try {\n    const headers = json.headers || {};\n    const ct = String(headers['content-type'] || headers['Content-Type'] || json.contentType || '').toLowerCase();\n    let mime = '';\n    let magic = '';\n    const src = item.binary || {};\n    const keys = Object.keys(src);\n    json._binaryKeys = keys;\n    const prop = keys.includes('data') ? 'data' : keys[0];\n    const binary = { ...src };\n    if (prop && !binary.data) binary.data = src[prop];\n    if (binary.data) mime = String(binary.data.mimeType || '').toLowerCase();\n    if (prop) {\n      try {\n        const buf = await this.helpers.getBinaryDataBuffer(i, prop);\n        magic = buf.slice(0, 5).toString('utf8');\n        json._byteLength = buf.length;\n      } catch (err) {\n        json._binaryError = String(err.message || err);\n      }\n    }\n    const rawErr = json.error || json._binaryError || (json.statusCode >= 400 ? 'HTTP ' + json.statusCode : '');\n    if (rawErr) json.downloadError = String((rawErr && rawErr.message) || rawErr);\n    json.contentType = ct;\n    json.binaryMime = mime;\n    const urlForDriveCheck = String(json.fetchUrl || json.originalUrl || '');\n    const driveFile = /drive\\.(google|usercontent)\\.com/.test(urlForDriveCheck) && !/\\/document\\/d\\//.test(urlForDriveCheck);\n    json.isPdf = ct.includes('pdf') || mime.includes('pdf') || magic.startsWith('%PDF') || (driveFile && mime.includes('octet-stream'));\n    results.push({ json, binary: keys.length ? binary : item.binary, pairedItem: { item: i } });\n  } catch (err) {\n    json.docOk = false;\n    json.docNote = String(err.message || err);\n    json.isPdf = false;\n    results.push({ json, binary: item.binary, pairedItem: { item: i } });\n  }\n}\nreturn results;\n"
+        "jsCode": "const items = $input.all();\nlet splitItems = [];\ntry { splitItems = $('Split Doc URLs').all(); } catch (e) { splitItems = []; }\nconst results = [];\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const splitJson = (splitItems[i] && splitItems[i].json) || {};\n  const json = { ...splitJson, ...item.json };\n  try {\n    const headers = json.headers || {};\n    const ct = String(headers['content-type'] || headers['Content-Type'] || json.contentType || '').toLowerCase();\n    let mime = '';\n    let magic = '';\n    const src = item.binary || {};\n    const keys = Object.keys(src);\n    json._binaryKeys = keys;\n    const prop = keys.includes('data') ? 'data' : keys[0];\n    const binary = { ...src };\n    if (prop && !binary.data) binary.data = src[prop];\n    if (binary.data) mime = String(binary.data.mimeType || '').toLowerCase();\n    if (prop) {\n      try {\n        const buf = await this.helpers.getBinaryDataBuffer(i, prop);\n        magic = buf.slice(0, 5).toString('utf8');\n        json._byteLength = buf.length;\n      } catch (err) {\n        json._binaryError = String(err.message || err);\n      }\n    }\n    const rawErr = json.error || json._binaryError || (json.statusCode >= 400 ? 'HTTP ' + json.statusCode : '');\n    if (rawErr) json.downloadError = String((rawErr && rawErr.message) || rawErr);\n    json.contentType = ct;\n    json.binaryMime = mime;\n    const urlForDriveCheck = String(json.fetchUrl || json.originalUrl || '');\n    const driveFile = /drive\\.(google|usercontent)\\.com/.test(urlForDriveCheck) && !/\\/document\\/d\\//.test(urlForDriveCheck);\n    json.isPdf = ct.includes('pdf') || mime.includes('pdf') || magic.startsWith('%PDF') || (driveFile && mime.includes('octet-stream'));\n    results.push({ json, binary: keys.length ? binary : item.binary, pairedItem: { item: i } });\n  } catch (err) {\n    json.docOk = false;\n    json.docNote = String(err.message || err);\n    json.isPdf = false;\n    results.push({ json, binary: item.binary, pairedItem: { item: i } });\n  }\n}\nreturn results;"
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0022",
+      "id": "6f012b4c-d9d7-4a5f-aa67-db06a60e2fba",
       "name": "Detect Content Type",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2080,
-        300
+        1552,
+        -112
       ]
     },
     {
@@ -508,39 +503,63 @@
         },
         "options": {}
       },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0017",
+      "id": "a77a4c78-360f-4865-928b-fb5d77ac71c5",
       "name": "Is PDF?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2320,
-        300
+        1776,
+        -112
       ]
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nfunction toNumberOrNull(v) { if (v == null || v === '') return null; if (typeof v === 'number' && Number.isFinite(v)) return v; const s = String(v).replace(/,/g, '').replace(/\\s*kW\\s*$/i, '').trim(); if (!s || /^unreadable$/i.test(s)) return null; const n = Number(s); return Number.isFinite(n) ? n : null; }\nfunction isUnreadable(v) { return String(v ?? '').trim().toUpperCase() === 'UNREADABLE'; }\nfunction numOrDefault(v, f) { const n = Number(v); return Number.isFinite(n) ? n : f; }\nfunction clampConf(v) { const n = Number(v); if (!Number.isFinite(n)) return 0; return Math.min(1, Math.max(0, n)); }\nfunction formatPct(n) { return String(Math.round(n * 10) / 10); }\nconst lowFloor = numOrDefault(item.CONFIDENCE_REVIEW_THRESHOLD, 0.6);\nconst highFloor = numOrDefault(item.RISK_CONFIDENCE_HIGH_FLOOR, 0.75);\nconst medPct = numOrDefault(item.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, 20);\nconst highPct = numOrDefault(item.RISK_CAPACITY_MISMATCH_HIGH_PCT, 50);\nconst confidence = clampConf(item.extraction_confidence);\nconst eligibility = String(item.eligibility_result || '');\nconst anyUnreadable = isUnreadable(item.extracted_capacity_kw) || isUnreadable(item.extracted_certifications) || isUnreadable(item.extracted_licensing_status);\nconst stated = toNumberOrNull(item.capacity_kw);\nconst extracted = toNumberOrNull(item.extracted_capacity_kw);\nlet mismatch = null;\nif (!isUnreadable(item.extracted_capacity_kw) && stated != null && stated !== 0 && extracted != null) mismatch = Math.abs(stated - extracted) / Math.abs(stated) * 100;\nconst highSignals = [];\nconst mediumSignals = [];\nif (eligibility === 'Needs Review') highSignals.push('eligibility_result is Needs Review');\nif (anyUnreadable) highSignals.push('one or more extracted fields are UNREADABLE');\nif (mismatch != null && mismatch > highPct) highSignals.push('capacity mismatch ' + formatPct(mismatch) + '% exceeds ' + highPct + '% high threshold (stated ' + stated + 'kW vs extracted ' + extracted + 'kW)');\nif (eligibility === 'Fail') mediumSignals.push('eligibility_result is Fail');\nif (confidence >= lowFloor && confidence < highFloor) mediumSignals.push('extraction_confidence ' + confidence + ' below ' + highFloor + ' comfort floor');\nif (mismatch != null && mismatch >= medPct && mismatch <= highPct) mediumSignals.push('capacity mismatch ' + formatPct(mismatch) + '% within ' + medPct + '-' + highPct + '% watch band (stated ' + stated + 'kW vs extracted ' + extracted + 'kW)');\nconst signals = highSignals.concat(mediumSignals);\nconst risk_level = highSignals.length ? 'High' : mediumSignals.length ? 'Medium' : 'Low';\nconst risk_reason = signals.length ? signals.join('; ') : 'no risk signals, clean extraction and eligibility pass';\nreturn [{ json: { ...item, risk_level, risk_reason } }];"
+        "amount": 1
+      },
+      "id": "65815ebd-f3fa-4b99-a245-03c51e76f672",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5104,
+        96
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "1d504409-511b-4e1d-85bc-89b7df086899",
+      "name": "Merge Branches",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2224,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json; function toNumberOrNull(value) { if (value == null || value === '') return null; if (typeof value === 'number' && Number.isFinite(value)) return value; const s = String(value).replace(/,/g, '').replace(/\\s*kW\\s*$/i, '').trim(); if (!s || /^unreadable$/i.test(s)) return null; const n = Number(s); return Number.isFinite(n) ? n : null; } function isUnreadable(value) { return String(value ?? '').trim().toUpperCase() === 'UNREADABLE'; } function numOrDefault(value, fallback) { const n = Number(value); return Number.isFinite(n) ? n : fallback; } function formatPct(n) { return String(Math.round(n * 10) / 10); } function clampConf(v) { const n = Number(v); if (!Number.isFinite(n)) return 0; if (n < 0) return 0; if (n > 1) return 1; return n; } const lowFloor = numOrDefault(item.CONFIDENCE_REVIEW_THRESHOLD, 0.6); const highFloor = numOrDefault(item.RISK_CONFIDENCE_HIGH_FLOOR, 0.75); const medPct = numOrDefault(item.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, 20); const highPct = numOrDefault(item.RISK_CAPACITY_MISMATCH_HIGH_PCT, 50); const confidence = clampConf(item.extraction_confidence); const eligibility = String(item.eligibility_result || ''); const anyUnreadable = isUnreadable(item.extracted_capacity_kw) || isUnreadable(item.extracted_certifications) || isUnreadable(item.extracted_licensing_status); const stated = toNumberOrNull(item.capacity_kw); const extracted = toNumberOrNull(item.extracted_capacity_kw); let mismatch = null; if (!isUnreadable(item.extracted_capacity_kw) && stated != null && stated !== 0 && extracted != null) { mismatch = Math.abs(stated - extracted) / Math.abs(stated) * 100; } const highSignals = []; const mediumSignals = []; if (eligibility === 'Needs Review') highSignals.push('eligibility_result is Needs Review'); if (anyUnreadable) highSignals.push('one or more extracted fields are UNREADABLE'); if (mismatch != null && mismatch > highPct) highSignals.push('capacity mismatch ' + formatPct(mismatch) + '% exceeds ' + highPct + '% high threshold (stated ' + stated + 'kW vs extracted ' + extracted + 'kW)'); if (eligibility === 'Fail') mediumSignals.push('eligibility_result is Fail'); if (confidence >= lowFloor && confidence < highFloor) mediumSignals.push('extraction_confidence ' + confidence + ' below ' + highFloor + ' comfort floor'); if (mismatch != null && mismatch >= medPct && mismatch <= highPct) mediumSignals.push('capacity mismatch ' + formatPct(mismatch) + '% within ' + medPct + '-' + highPct + '% watch band (stated ' + stated + 'kW vs extracted ' + extracted + 'kW)'); const signals = highSignals.concat(mediumSignals); let risk_level; if (highSignals.length) risk_level = 'High'; else if (mediumSignals.length) risk_level = 'Medium'; else risk_level = 'Low'; const risk_reason = signals.length ? signals.join('; ') : 'no risk signals, clean extraction and eligibility pass'; console.log('Risk Scoring: ' + risk_level + ' for ' + item.developer_name); return [{ json: { ...item, risk_level, risk_reason } }];"
       },
       "id": "57598995-f46d-42e9-a0cb-011251a88367",
       "name": "Risk Scoring",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3952,
-        -80
+        4208,
+        96
       ]
     },
     {
       "parameters": {
-        "jsCode": "const src = $('Risk Scoring').first().json;\nfunction extractionDetail(it) { if (it.fetchFailed === true) return 'fetch failed, UNREADABLE'; const cap = String(it.extracted_capacity_kw ?? 'UNREADABLE'); const certs = String(it.extracted_certifications ?? 'UNREADABLE'); const lic = String(it.extracted_licensing_status ?? 'UNREADABLE'); const conf = Number(it.extraction_confidence); return 'extracted_capacity_kw ' + cap + ', extracted_certifications ' + certs + ', extracted_licensing_status ' + lic + ', extraction_confidence ' + (Number.isFinite(conf) ? conf : 0); }\nconst ts = new Date().toISOString();\nconst base = { timestamp: ts, application_id: String(src.application_id || ''), developer_name: src.developer_name || '', notes: '' };\nreturn [{ json: { ...base, stage: 'extraction', detail: extractionDetail(src), decision_source: 'AI' } }, { json: { ...base, stage: 'eligibility', detail: String(src.eligibility_reason || ''), decision_source: 'System' } }, { json: { ...base, stage: 'risk_scoring', detail: String(src.risk_reason || ''), decision_source: 'System' } }];"
+        "jsCode": "const src = $('Risk Scoring').first().json; function extractionDetail(it) { if (it.fetchFailed === true) return 'fetch failed, UNREADABLE'; const cap = String(it.extracted_capacity_kw ?? 'UNREADABLE'); const certs = String(it.extracted_certifications ?? 'UNREADABLE'); const lic = String(it.extracted_licensing_status ?? 'UNREADABLE'); const conf = Number(it.extraction_confidence); return 'extracted_capacity_kw ' + cap + ', extracted_certifications ' + certs + ', extracted_licensing_status ' + lic + ', extraction_confidence ' + (Number.isFinite(conf) ? conf : 0); } const ts = new Date().toISOString(); const base = { timestamp: ts, application_id: String(src.application_id || ''), developer_name: src.developer_name || '', notes: '' }; return [ { json: { ...base, stage: 'extraction', detail: extractionDetail(src), decision_source: 'AI' } }, { json: { ...base, stage: 'eligibility', detail: String(src.eligibility_reason || ''), decision_source: 'System' } }, { json: { ...base, stage: 'risk_scoring', detail: String(src.risk_reason || ''), decision_source: 'System' } } ]; "
       },
       "id": "9b084dbd-c805-41f9-97d9-6dd956578d96",
       "name": "Build Audit Rows",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3952,
-        160
+        4656,
+        96
       ]
     },
     {
@@ -567,7 +586,6 @@
             "decision_source": "={{ $json.decision_source }}",
             "notes": "={{ $json.notes }}"
           },
-          "matchingColumns": [],
           "schema": [
             {
               "id": "timestamp",
@@ -645,8 +663,8 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        4176,
-        160
+        4880,
+        96
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -654,33 +672,6 @@
           "name": "ayosmart Sheet"
         }
       }
-    },
-    {
-      "parameters": {
-        "amount": 1
-      },
-      "id": "c7e1a0b4-1f2a-4c3d-9e5f-01vetting0014",
-      "name": "Wait",
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
-      "position": [
-        3040,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "mode": "append",
-        "numberInputs": 2
-      },
-      "id": "1d504409-511b-4e1d-85bc-89b7df086899",
-      "name": "Merge Branches",
-      "type": "n8n-nodes-base.merge",
-      "typeVersion": 3.2,
-      "position": [
-        2660,
-        260
-      ]
     },
     {
       "parameters": {
@@ -701,8 +692,8 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        352,
-        320
+        416,
+        288
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -720,8 +711,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        576,
-        320
+        640,
+        288
       ]
     },
     {
@@ -743,28 +734,28 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        800,
-        320
+        864,
+        288
       ],
-      "executeOnce": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "4Ief3qBET4FmcAo9",
           "name": "ayosmart Sheet"
         }
-      }
+      },
+      "executeOnce": true
     },
     {
       "parameters": {
-        "jsCode": "let decisions = [];\ntry { decisions = $('Filter Approval Decisions').all().map((i) => i.json); } catch (e) { decisions = []; }\nconst auditRows = $input.all().map((i) => i.json);\nconst logged = new Set();\nfor (const r of auditRows) {\n  if (String(r.stage || '').trim().toLowerCase() !== 'approval') continue;\n  const id = String(r.application_id || '').trim();\n  if (id) logged.add(id);\n}\nconst ts = new Date().toISOString();\nconst out = [];\nfor (const d of decisions) {\n  const id = String(d.application_id || '').trim();\n  if (!id || logged.has(id)) continue;\n  const status = String(d.status || '').trim();\n  const reviewer = String(d.reviewed_by ?? '').trim() || '(reviewer not recorded)';\n  const note = String(d.review_note ?? '').trim();\n  let detail = 'status set to ' + status + ' by ' + reviewer;\n  if (note) detail += ': ' + note;\n  out.push({ json: { timestamp: ts, application_id: id, developer_name: d.developer_name || '', stage: 'approval', detail, decision_source: 'Human', notes: '' } });\n}\nconsole.log('Filter Unlogged Approvals: ' + out.length + ' new approval(s)');\nreturn out;"
+        "jsCode": "let decisions = [];\ntry { decisions = $('Filter Approval Decisions').all().map((i) => i.json); } catch (e) { decisions = []; }\nconst auditRows = $input.all().map((i) => i.json);\nconst logged = new Set();\nfor (const r of auditRows) {\n  if (String(r.stage || '').trim().toLowerCase() !== 'approval') continue;\n  const id = String(r.application_id || '').trim();\n  if (id) logged.add(id);\n}\nconst ts = new Date().toISOString();\nconst out = [];\nfor (const d of decisions) {\n  const id = String(d.application_id || '').trim();\n  if (!id || logged.has(id)) continue;\n  const status = String(d.status || '').trim();\n  const reviewer = String(d.reviewed_by ?? '').trim() || '(reviewer not recorded)';\n  const note = String(d.review_note ?? '').trim();\n  let detail = 'status set to ' + status + ' by ' + reviewer;\n  if (note) detail += ': ' + note;\n  out.push({ json: { timestamp: ts, application_id: id, developer_name: d.developer_name || '', stage: 'approval', detail, decision_source: 'Human', notes: '', developer_email: String(d.developer_email || '').trim(), organization: d.organization || '', project_type: d.project_type || '', status, reviewed_by: String(d.reviewed_by ?? '').trim(), review_note: note, eligibility_reason: String(d.eligibility_reason || '') } });\n}\nconsole.log('Filter Unlogged Approvals: ' + out.length + ' new approval(s)');\nreturn out;"
       },
       "id": "01e43174-721a-4fbd-8264-3f713849f578",
       "name": "Filter Unlogged Approvals",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1024,
-        320
+        1088,
+        288
       ]
     },
     {
@@ -791,7 +782,6 @@
             "decision_source": "={{ $json.decision_source }}",
             "notes": "={{ $json.notes }}"
           },
-          "matchingColumns": [],
           "schema": [
             {
               "id": "timestamp",
@@ -869,8 +859,8 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1248,
-        320
+        1312,
+        288
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -878,6 +868,219 @@
           "name": "ayosmart Sheet"
         }
       }
+    },
+    {
+      "id": "ad0740c7-c6ec-4992-9fb9-9a381b194f66",
+      "name": "Build Applicant Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        288
+      ],
+      "parameters": {
+        "jsCode": "// Phase 4 applicant email builder. Reference logic: scripts/notifications.js.\n// Template mirrored from templates/applicant_decision_email.html. Edit the\n// template file, re-run node scripts/notifications.check.mjs, then re-sync.\nconst TEMPLATE = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{{SUBJECT}}</title>\n</head>\n<body style=\"margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;\">\n  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#f4f5f7;padding:32px 0;\">\n    <tr>\n      <td align=\"center\">\n        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);\">\n          <tr>\n            <td style=\"background-color:{{BANNER_COLOR}};padding:28px 32px;\">\n              <p style=\"margin:0;color:#ffffff;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;\">Clean Energy Developer Vetting</p>\n              <h1 style=\"margin:8px 0 0;color:#ffffff;font-size:22px;font-weight:700;\">{{BANNER_HEADING}}</h1>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:32px;\">\n              <p style=\"margin:0 0 16px;color:#1f2937;font-size:15px;line-height:1.6;\">Hi {{DEVELOPER_NAME}},</p>\n              <p style=\"margin:0 0 20px;color:#1f2937;font-size:15px;line-height:1.6;\">{{INTRO_LINE}}</p>\n              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#f9fafb;border-radius:8px;margin:0 0 20px;\">\n                <tr>\n                  <td style=\"padding:16px 20px;\">\n                    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n                      <tr><td style=\"padding:4px 0;color:#6b7280;font-size:13px;width:140px;\">Organization</td><td style=\"padding:4px 0;color:#1f2937;font-size:13px;font-weight:600;\">{{ORGANIZATION}}</td></tr>\n                      <tr><td style=\"padding:4px 0;color:#6b7280;font-size:13px;\">Project type</td><td style=\"padding:4px 0;color:#1f2937;font-size:13px;font-weight:600;\">{{PROJECT_TYPE}}</td></tr>\n                      <tr><td style=\"padding:4px 0;color:#6b7280;font-size:13px;\">Reference ID</td><td style=\"padding:4px 0;color:#1f2937;font-size:13px;font-weight:600;\">{{APPLICATION_ID}}</td></tr>\n                    </table>\n                  </td>\n                </tr>\n              </table>\n              <p style=\"margin:0 0 8px;color:#1f2937;font-size:14px;font-weight:600;\">{{REASON_LABEL}}</p>\n              <p style=\"margin:0 0 24px;color:#374151;font-size:14px;line-height:1.6;\">{{REASON_TEXT}}</p>\n              <p style=\"margin:0;color:#9ca3af;font-size:12px;line-height:1.6;\">This is an automated notification from the Clean Energy Developer Vetting system. If you have questions about this decision, please reply to this email.</p>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\nfunction escapeHtml(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\nfunction fillTemplate(t, values) { let out = String(t); for (const k of Object.keys(values)) out = out.split('{{' + k + '}}').join(String(values[k] ?? '')); return out; }\nconst REASON_CAPACITY = 'The stated project capacity did not meet our minimum capacity requirement for this program.';\nconst REASON_LICENSE = 'We were unable to confirm an active license or permit for this project.';\nconst REASON_APPROVED = 'Your submission met our eligibility criteria for project capacity and licensing.';\nconst REASON_FALLBACK = 'Your submission did not meet our eligibility requirements for this program. Please reply to this email if you would like more information.';\nfunction applicantReason(row) {\n  const note = String(row.review_note ?? '').trim();\n  if (note) return note;\n  if (String(row.status || '').trim() === 'Approved') return REASON_APPROVED;\n  const r = String(row.eligibility_reason || '');\n  const parts = [];\n  if (/capacity[\\s\\S]*below[\\s\\S]*minimum/i.test(r)) parts.push(REASON_CAPACITY);\n  if (/unlicensed/i.test(r)) parts.push(REASON_LICENSE);\n  return parts.length ? parts.join(' ') : REASON_FALLBACK;\n}\nconst cfg = $('Config').first().json;\nconst reviewers = Array.isArray(cfg.REVIEWER_EMAILS) ? cfg.REVIEWER_EMAILS.map((s) => String(s || '').trim()).filter(Boolean) : [];\nconst ccOn = cfg.APPLICANT_EMAIL_CC_REVIEWERS === true || String(cfg.APPLICANT_EMAIL_CC_REVIEWERS || '').trim().toUpperCase() === 'TRUE';\nconst live = cfg.NOTIFICATIONS_LIVE === true || String(cfg.NOTIFICATIONS_LIVE || '').trim().toUpperCase() === 'TRUE';\nlet decisions = [];\ntry { decisions = $('Filter Unlogged Approvals').all().map((i) => i.json); } catch (e) { decisions = []; }\nreturn decisions.map((d) => {\n  const approved = String(d.status || '').trim() === 'Approved';\n  const reasonText = applicantReason(d);\n  const subject = approved ? 'Application Approved - Clean Energy Developer Vetting' : 'Update on your application - Clean Energy Developer Vetting';\n  const html = fillTemplate(TEMPLATE, { SUBJECT: subject, BANNER_COLOR: approved ? '#16a34a' : '#b45309', BANNER_HEADING: approved ? 'Application Approved' : 'Application Not Approved', DEVELOPER_NAME: escapeHtml(d.developer_name), INTRO_LINE: approved ? 'Good news. Your application has been approved.' : 'Thank you for your application. After review, we are unable to approve it at this time.', ORGANIZATION: escapeHtml(d.organization), PROJECT_TYPE: escapeHtml(d.project_type), APPLICATION_ID: escapeHtml(d.application_id), REASON_LABEL: 'Reason for this decision', REASON_TEXT: escapeHtml(reasonText) });\n  const to = String(d.developer_email || '').trim();\n  return { json: { to, cc: ccOn ? reviewers.join(',') : '', subject, html_body: html, application_id: String(d.application_id || ''), send_allowed: live && !!to } };\n});"
+      }
+    },
+    {
+      "id": "14121f43-41f5-47ef-a6a9-ef47664cd642",
+      "name": "Notifications Live?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        288
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.send_allowed }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c90900b6-f813-4804-a7cc-c721e44c08db",
+      "name": "Send Applicant Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1984,
+        288
+      ],
+      "parameters": {
+        "emailType": "html",
+        "message": "={{ $json.html_body }}",
+        "operation": "send",
+        "options": {
+          "appendAttribution": false,
+          "ccList": "={{ $json.cc }}"
+        },
+        "resource": "message",
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}"
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "guWENm6G1PcUASDw",
+          "name": "Gmail account"
+        }
+      },
+      "webhookId": "015db1a1-ee32-4361-9e83-59ec6361732c"
+    },
+    {
+      "id": "bb21c81f-dc06-477f-9e46-58f8ac2e4bd6",
+      "name": "Daily 08:00 Digest",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        416,
+        512
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "66d44920-06ae-4b17-84e7-f798339bd17f",
+      "name": "Read Applications for Digest",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        640,
+        512
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg"
+        },
+        "options": {},
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Applications"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      }
+    },
+    {
+      "id": "6333fe7e-fb11-4c8d-bc9c-9d3c089c1f7e",
+      "name": "Filter Digest Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        512
+      ],
+      "parameters": {
+        "jsCode": "// Phase 4 digest filter. Reference logic: scripts/notifications.js\n// (filterDigestRows). Pending Review, not a sample, and needing a human:\n// eligibility Fail or Needs Review, or risk_level High.\nconst rows = $input.all();\nfunction isSample(v) { return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE'; }\nconst kept = rows.filter((item) => {\n  const j = item.json;\n  if (isSample(j.is_sample)) return false;\n  if (!String(j.application_id ?? '').trim()) return false;\n  if (String(j.status ?? '').trim() !== 'Pending Review') return false;\n  const elig = String(j.eligibility_result || '').trim();\n  const risk = String(j.risk_level || '').trim();\n  return elig === 'Fail' || elig === 'Needs Review' || risk === 'High';\n});\nconsole.log('Filter Digest Rows: ' + kept.length + ' row(s) needing review');\nreturn kept.map((item) => ({ json: item.json }));"
+      }
+    },
+    {
+      "id": "ae6738c4-7ec1-48e3-a871-050c19368ec5",
+      "name": "Build Digest Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        512
+      ],
+      "parameters": {
+        "executeOnce": true,
+        "jsCode": "// Phase 4 digest builder. Reference logic: scripts/notifications.js.\n// Row and email templates mirrored from templates/reviewer_digest_row.html\n// and templates/reviewer_digest_email.html. Zero matching rows returns []\n// so no empty digest is ever sent.\nconst ROW_TEMPLATE = `<tr>\n  <td style=\"padding:14px 16px;background-color:#f9fafb;border-radius:8px;border-left:4px solid {{ROW_ACCENT_COLOR}};\">\n    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n      <tr>\n        <td>\n          <p style=\"margin:0 0 2px;color:#1f2937;font-size:14px;font-weight:600;\">{{DEVELOPER_NAME}} &middot; {{ORGANIZATION}}</p>\n          <p style=\"margin:0;color:#6b7280;font-size:12px;\">{{PROJECT_TYPE}} &middot; Ref {{APPLICATION_ID}}</p>\n        </td>\n        <td align=\"right\" valign=\"top\">\n          <span style=\"display:inline-block;background-color:{{BADGE_COLOR}};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;\">{{BADGE_TEXT}}</span>\n        </td>\n      </tr>\n      <tr>\n        <td colspan=\"2\" style=\"padding-top:8px;\">\n          <p style=\"margin:0;color:#374151;font-size:13px;line-height:1.5;\">{{REASON_SUMMARY}}</p>\n        </td>\n      </tr>\n    </table>\n  </td>\n</tr>\n<tr><td style=\"height:10px;line-height:10px;font-size:0;\">&nbsp;</td></tr>`;\nconst EMAIL_TEMPLATE = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{{SUBJECT}}</title>\n</head>\n<body style=\"margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;\">\n  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#f4f5f7;padding:32px 0;\">\n    <tr>\n      <td align=\"center\">\n        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);\">\n          <tr>\n            <td style=\"background-color:#1f2937;padding:28px 32px;\">\n              <p style=\"margin:0;color:#ffffff;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.85;\">Clean Energy Developer Vetting</p>\n              <h1 style=\"margin:8px 0 0;color:#ffffff;font-size:22px;font-weight:700;\">{{ROW_COUNT}} application{{PLURAL_S}} awaiting review</h1>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:24px 32px 8px;\">\n              <p style=\"margin:0 0 20px;color:#374151;font-size:14px;line-height:1.6;\">Daily digest of applications currently Pending Review that failed eligibility, need review, or scored High risk. Open the tracker to act.</p>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:0 32px 24px;\">\n              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n                {{ROW_BLOCKS}}\n              </table>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:0 32px 28px;\">\n              <a href=\"{{SHEET_URL}}\" style=\"display:inline-block;background-color:#1f2937;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 20px;border-radius:6px;\">Open the tracker</a>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\nfunction escapeHtml(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\nfunction fillTemplate(t, values) { let out = String(t); for (const k of Object.keys(values)) out = out.split('{{' + k + '}}').join(String(values[k] ?? '')); return out; }\nconst cfg = $('Config').first().json;\nconst reviewers = Array.isArray(cfg.REVIEWER_EMAILS) ? cfg.REVIEWER_EMAILS.map((s) => String(s || '').trim()).filter(Boolean) : [];\nconst live = cfg.NOTIFICATIONS_LIVE === true || String(cfg.NOTIFICATIONS_LIVE || '').trim().toUpperCase() === 'TRUE';\nconst sheetUrl = 'https://docs.google.com/spreadsheets/d/' + String(cfg.SHEET_ID || '') + '/edit';\nlet rows = [];\ntry { rows = $('Filter Digest Rows').all().map((i) => i.json); } catch (e) { rows = []; }\nif (!rows.length) return [];\nconst blocks = rows.map((j) => {\n  const isHigh = String(j.risk_level || '').trim() === 'High';\n  const badge = isHigh ? { text: 'High risk', color: '#dc2626' } : (String(j.eligibility_result || '').trim() === 'Needs Review' ? { text: 'Needs review', color: '#d97706' } : { text: 'Fail', color: '#d97706' });\n  const elig = String(j.eligibility_reason || '').trim();\n  const risk = String(j.risk_reason || '').trim();\n  const summary = (isHigh && risk) ? (elig ? elig + '; ' + risk : risk) : elig;\n  return fillTemplate(ROW_TEMPLATE, { ROW_ACCENT_COLOR: badge.color, BADGE_COLOR: badge.color, BADGE_TEXT: badge.text, DEVELOPER_NAME: escapeHtml(j.developer_name), ORGANIZATION: escapeHtml(j.organization), PROJECT_TYPE: escapeHtml(j.project_type), APPLICATION_ID: escapeHtml(j.application_id), REASON_SUMMARY: escapeHtml(summary) });\n}).join('');\nconst count = rows.length;\nconst subject = count + ' application' + (count === 1 ? '' : 's') + ' awaiting review - Clean Energy Developer Vetting digest';\nconst html = fillTemplate(EMAIL_TEMPLATE, { SUBJECT: subject, ROW_COUNT: String(count), PLURAL_S: count === 1 ? '' : 's', ROW_BLOCKS: blocks, SHEET_URL: sheetUrl });\nreturn [{ json: { to: reviewers.join(','), subject, html_body: html, row_count: count, send_allowed: live && reviewers.length > 0 } }];"
+      }
+    },
+    {
+      "id": "ede12f1d-2b8b-4961-b7cb-bb06539ae601",
+      "name": "Digest Live?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1312,
+        512
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.send_allowed }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "33157c1b-fe55-47bf-83d8-c2682359f84a",
+      "name": "Send Digest Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1536,
+        512
+      ],
+      "parameters": {
+        "emailType": "html",
+        "message": "={{ $json.html_body }}",
+        "operation": "send",
+        "options": {
+          "appendAttribution": false
+        },
+        "resource": "message",
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}"
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "guWENm6G1PcUASDw",
+          "name": "Gmail account"
+        }
+      },
+      "webhookId": "883dbe6e-faf5-4a86-8412-483e09942c7c"
     }
   ],
   "connections": {
@@ -892,7 +1095,7 @@
         ]
       ]
     },
-    "When clicking ‘Execute workflow’": {
+    "When clicking \u00e2\u20ac\u02dcExecute workflow\u00e2\u20ac\u2122": {
       "main": [
         [
           {
@@ -975,17 +1178,6 @@
         ]
       ]
     },
-    "Extract PDF Text": {
-      "main": [
-        [
-          {
-            "node": "Merge Branches",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Fetch Documents": {
       "main": [
         [
@@ -1048,55 +1240,11 @@
         ]
       ]
     },
-    "Eligibility Filter": {
-      "main": [
-        [
-          {
-            "node": "Risk Scoring",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Risk Scoring": {
-      "main": [
-        [
-          {
-            "node": "Update Application Row",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Update Application Row": {
       "main": [
         [
           {
             "node": "Build Audit Rows",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build Audit Rows": {
-      "main": [
-        [
-          {
-            "node": "Append Audit Rows",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Append Audit Rows": {
-      "main": [
-        [
-          {
-            "node": "Wait",
             "type": "main",
             "index": 0
           }
@@ -1165,11 +1313,66 @@
         ]
       ]
     },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Merge Branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Merge Branches": {
       "main": [
         [
           {
             "node": "Normalize Doc Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eligibility Filter": {
+      "main": [
+        [
+          {
+            "node": "Risk Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risk Scoring": {
+      "main": [
+        [
+          {
+            "node": "Update Application Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Audit Rows": {
+      "main": [
+        [
+          {
+            "node": "Append Audit Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Audit Rows": {
+      "main": [
+        [
+          {
+            "node": "Wait",
             "type": "main",
             "index": 0
           }
@@ -1214,6 +1417,94 @@
         [
           {
             "node": "Append Approval Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Approval Rows": {
+      "main": [
+        [
+          {
+            "node": "Build Applicant Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Applicant Email": {
+      "main": [
+        [
+          {
+            "node": "Notifications Live?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notifications Live?": {
+      "main": [
+        [
+          {
+            "node": "Send Applicant Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 08:00 Digest": {
+      "main": [
+        [
+          {
+            "node": "Read Applications for Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Applications for Digest": {
+      "main": [
+        [
+          {
+            "node": "Filter Digest Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Digest Rows": {
+      "main": [
+        [
+          {
+            "node": "Build Digest Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Digest Email": {
+      "main": [
+        [
+          {
+            "node": "Digest Live?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Digest Live?": {
+      "main": [
+        [
+          {
+            "node": "Send Digest Email",
             "type": "main",
             "index": 0
           }

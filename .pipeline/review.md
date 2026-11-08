@@ -1,33 +1,31 @@
-# Pipeline review: Phase 3 approval gate
+# Pipeline review: Phase 4 notifications
 
-## Checks (2026-11-08, executions 201/204/205, local script PASS)
+## Checks (2026-11-08, executions 208/211, local script PASS)
 
-1. Spec scope: detect human Approved/Rejected decisions and log them.
-   No status writes anywhere new; Update Application Row untouched,
-   status still hardcoded Pending Review on the main path. Hold.
-2. Trigger decision: no Sheets Trigger node (instance lacks the
-   trigger-OAuth credential), approval check rides the existing
-   schedule as a parallel branch off Config. Spec authorized the call,
-   `.pipeline/spec.md` records it. Hold.
-3. Filter keeps exact "Approved"/"Rejected", skips samples and blank
-   ids, ignores Pending Review and blanks. Live code matches; local
-   checks plus execution 201 (zero decided) and 204 (one decided)
-   confirm. Hold.
-4. Idempotency: unlogged filter reads decisions explicitly and skips
-   ids already carrying stage "approval". Execution 205 emitted 0
-   items on re-fire. Hold.
-5. Audit row shape: stage "approval", Human, shared timestamp, notes
-   blank, detail = status plus reviewer plus optional note, blank
-   reviewer logged not blocked. Execution 204 detail verbatim. Hold.
-6. Hard constraints: human-only Approved/Rejected intact (no workflow
-   node writes status, reviewer, or note), reasons written, nothing
-   silently dropped, branch stops cleanly on zero items, TEST_MODE
-   only affects the main path. Hold.
-7. Mailboxes and changelog: `.pipeline/changes.md` matches live
-   workflow (30 nodes, branch edges, TEST_MODE note).
-   `docs/changelog.md` has the Phase 3 entry. Hold.
-8. Test evidence: `.pipeline/test-results.md` ends TESTS PASS with
-   executions 201/204/205 plus local script. Temp workflows archived.
+1. Spec scope: two email flows, applicant instant plus daily digest, both
+   from templates, neither setting status. Live has exactly the nine
+   scoped nodes plus extended Filter context and three Config keys. Hold.
+2. Trigger placement: applicant chain hangs off Append Approval Rows with
+   the same idempotent unlogged output, no second source. Digest rides its
+   own daily 08:00 trigger, independent of the 5-minute path. Hold.
+3. Reason logic: note verbatim, capacity/licensing mapping, approved
+   default, generic fallback. Execution 208 shows the verbatim path with
+   escaping; local covers all four branches plus the injection case. Hold.
+4. Digest filter and badges: Fail kept amber, High kept red with risk
+   appended, clean dropped. Execution 211 output verified item by item.
+   Empty digest emits zero items so no send is structural, not trusted.
    Hold.
+5. Send guard: NOTIFICATIONS_LIVE false in Config and on every test run,
+   both Live? IF nodes routed false, neither Gmail node executed. Live
+   sends are impossible until Ayodele flips the flag post-sign-off. Hold.
+6. Hard constraints: no status/reviewer/note writes anywhere new, reasons
+   still written, no silent drops (zero-item chains stop cleanly),
+   deterministic lookups only, no AI added. Hold.
+7. Mailboxes, changelog, templates: templates/ copies identical to the
+   architect originals in docs/, `.pipeline/changes.md` matches the live
+   39-node topology (groups, credentials, connections), local + live
+   evidence recorded, honest note on execution 206 included. Hold.
+8. Repo sync: workflows JSON re-synced from live (39 nodes, Phase 4
+   connections present, credentials and retry flags preserved). Hold.
 
 Verdict: SHIP

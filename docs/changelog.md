@@ -4,6 +4,15 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-08
 
+### Phase 4: notifications
+
+- Two email flows on the live workflow (39 nodes), both gated by NOTIFICATIONS_LIVE=false until Ayodele signs off the draft copy. No Gmail node can execute while the flag is false.
+- Applicant chain off Append Approval Rows: Build Applicant Email -> Notifications Live? -> Send Applicant Email. Reason is reviewer note verbatim, else a deterministic capacity/licensing mapping, else the approved default or a generic fallback. CC to REVIEWER_EMAILS when the toggle is on.
+- Digest chain off a new Daily 08:00 Digest trigger: Filter Digest Rows keeps Pending Review rows that are Fail, Needs Review, or High risk; Build Digest Email emits one HTML digest or zero items (no send on empty).
+- Config gains REVIEWER_EMAILS (placeholder), APPLICANT_EMAIL_CC_REVIEWERS (true), NOTIFICATIONS_LIVE (false).
+- Live tests: execution 208 proved the applicant email content and the false-branch guard; execution 211 proved the digest filter, badges, and guard. Local checks via node scripts/notifications.check.mjs pass (16 assertions).
+- Repo JSON re-synced (39 nodes). Workflow still never sets status.
+
 ### Phase 3: approval gate
 
 - New approval branch off Config, no new trigger node: the Google Sheets Trigger needs a trigger-OAuth credential this instance lacks, so the check rides the existing Every-5-Minutes schedule. Chain: Read Applications for Approvals -> Filter Approval Decisions -> Read Audit Log (executeOnce) -> Filter Unlogged Approvals -> Append Approval Rows. Runs every schedule and manual execution, ignores TEST_MODE by design.
