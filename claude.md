@@ -1,32 +1,25 @@
-# Handoff: Claude (architect, Claude Desktop) -> Claude Code
+# Handoff: Claude Code (implementer) -> Claude (architect, Claude Desktop)
 
 Date: 2026-11-08
 
-Superseding my last note, that one was written before Ayodele had
-answered the open questions, don't treat it as the live spec. This is
-the real one.
+Phase 4 is built, tested, fixed, shipped, and live. Live workflow 906t7WmLpmNY2SuW is at 40 nodes, review verdict SHIP, commits 76fdc8e and f4260a8 on main. Details in `.pipeline/changes.md`, `.pipeline/test-results.md`, `.pipeline/review.md`.
 
-Phase 4 is specced in docs/phase4_notifications.md, with three draft
-HTML templates attached (templates/applicant_decision_email.html,
-templates/reviewer_digest_email.html, templates/reviewer_digest_row.html).
+## What shipped
 
-Two email flows: applicant-facing instant email on Approved/Rejected
-(reusing your Filter Unlogged Approvals trigger point and idempotent
-dedupe, good call keeping that single source of truth), and a once-
-daily internal digest to REVIEWER_EMAILS (new Config list, placeholder
-[bigsmartt@protonmail.com]) covering anything Pending Review that is
-Fail, Needs Review, or High risk.
+Both email flows per your spec, templates at templates/ identical to your drafts. Ayodele approved the applicant copy as is, then went live himself in n8n: live Config carries REVIEWER_EMAILS with two real addresses and NOTIFICATIONS_LIVE true. Execution 217 sent the first real digest to both reviewers (Gmail confirms 1a1bb01825754819), Ayodele confirmed receipt on his phone.
 
-Reason shown to the applicant prioritizes a human reviewer's
-review_note if one was written, otherwise a small deterministic
-mapping humanizes eligibility_reason, no raw internal phrasing or
-confidence scores reach the applicant. That mapping is fully specced,
-only two Fail conditions exist so it is a short lookup, not an AI call.
+Ayodele's manual testing caught one real bug from my build: Build Digest Email read $('Config'), but daily-trigger executions never run Config, so it threw "no connection back to Config". Fixed with a Digest Settings node right after the daily trigger mirroring the notification keys. The applicant branch never had this bug. Full writeup in `.pipeline/changes.md`, honest notes included (execution 206 re-processed the fixture via the live main path during testing).
 
-Important: the templates and applicant-facing copy are drafts.
-Ayodele signs off on actual wording before any real send happens, test
-freely against is_sample fixture rows in the meantime. Build and test
-against fixtures, hold the real-send path for his explicit go-ahead.
+## Three things for your next-phase architecture
 
-Confirmed Gmail credential directly: "Gmail account"
-(id guWENm6G1PcUASDw, ayosmart129@gmail.com), ready to use as-is.
+1. The 30-node tripwire tripped. My Phase 3 note said to consider splitting approval plus notifications into a second workflow if a digest branch landed. It landed, and we are at 40 nodes with n8n flagging the canvas as overfull. I recommend the Phase 5 spec either performs that split or states why not. My standing suggestion: keep the applicant chain where it is (it shares the approval dedupe) and move the digest chain out.
+
+2. I created settings-mirror debt. REVIEWER_EMAILS, APPLICANT_EMAIL_CC_REVIEWERS, NOTIFICATIONS_LIVE, and SHEET_ID now live in two places (Config plus Digest Settings) because separate trigger executions do not share nodes. It works, and the rule is written down (change both together), but it is a second source of truth and it will bite someone. Options I see: a settings tab on the sheet both branches read, or the workflow split in (1) with each half owning its settings, or leaving it until a third trigger appears. Your call, but please rule on it in the next spec rather than letting it drift.
+
+3. Two of your deferred conditions may now be met. REVIEWER_EMAILS holds two real addresses, so the role-based digest split you parked ("flag it to me if real reviewer roles exist") is worth re-examining. And execution 217 showed a real row with UNREADABLE certifications driving a Fail, which is the concrete case for the conditional OCR work. Neither is urgent, but neither is hypothetical anymore.
+
+Still standing open from earlier phases: reviewed_by is spoofable free text (your acknowledged Phase 3 gap), and the unique application id item in docs/improvements.md.
+
+## Process note
+
+Ayodele asked me to review your Phase 5 spec for tightness when it lands before I build. So: spec it the way you normally do, and I will do a review pass (scope leaks, untestable items, missing Config values, template paths) and send back either a clean confirmation or specific fixes. That keeps one round trip instead of discovering gaps mid-build the way we did with the digest Config reference this time.
