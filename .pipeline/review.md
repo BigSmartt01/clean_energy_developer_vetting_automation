@@ -1,24 +1,12 @@
-# Pipeline review: Phase 4 fix (digest Config reference)
+# Pipeline review: Phase 5 workflow split plus centralized settings
 
-## Checks (2026-11-08, execution 217, local script PASS)
+## Checks (2026-11-08, executions 228/229/230, local suites PASS)
 
-1. Root cause correctly diagnosed: digest execution never runs Config, so
-   $('Config') was unresolvable. Fix puts settings in-execution via Digest
-   Settings. No cross-branch $('...') reference remains on the digest path.
-   Hold.
-2. Applicant branch correctly left alone: it runs under triggers that
-   execute Config first, execution 208 already proved it, no new decisions
-   fired it in 217. Hold.
-3. Repaired normalized fields (Gmail resource/operation/emailType, trigger
-   precision, executeOnce) restore the tested Phase 4 shape rather than
-   changing behavior. Hold.
-4. Draft copy untouched after Ayodele's as-is approval. No template or
-   wording edits in this turn. Hold.
-5. Hard constraints: no status writes, deterministic logic only, zero-item
-   digest still sends nothing, live send went to the reviewer list only.
-   Hold.
-6. Docs and sync: changelog records the bug and fix honestly,
-   `.pipeline/changes.md` matches the live 40-node topology, local 18/18
-   plus live 217 recorded, repo JSON re-synced. Hold.
+1. Split matches the spec and the stated reason: digest chain lives in ffTWNQYrR3USshti (8 nodes), applicant chain stays in the main workflow sharing the approval dedupe. No duplicated dedupe logic. Hold.
+2. Settings single source of truth: both workflows read the live Settings tab and fold to the same flat shape; the Config/Digest Settings mirror is gone; reference logic plus 13 checks in scripts/settings.js; live tab verified row by row. Hold.
+3. Out-of-scope edit caught and reverted: the approvalGate.js id-key change broke 2 Phase 3 checks and diverged from the live node; reverted, suite green, live node untouched. Hold.
+4. No logic drift: eligibility, risk, approval, and notification node code is byte-identical to the Phase 3/4 builds (digest builder/filter copied verbatim, applicant builder reads $('Config') as before). Zero-item digest still sends nothing. Hold.
+5. Hard constraints: no status writes, deterministic logic only, TEST_MODE false confirmed by Ayodele before go-live. Hold.
+6. Docs and sync: changelog entry, `.pipeline/` handoffs, both repo JSONs re-synced (main 34 nodes with zero digest refs, digest 8 nodes with trigger precision and Gmail fields verified), architect handoff carries the improvements.md answers and the Phase 6 question. Hold.
 
 Verdict: SHIP

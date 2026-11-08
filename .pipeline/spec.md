@@ -1,61 +1,25 @@
-# Pipeline spec: Phase 4 notifications
+# Pipeline spec: Phase 5 workflow split plus centralized settings
 
-Working copy. Durable record: `docs/phase4_notifications.md`. On conflict the docs file wins.
+Working copy. Durable record: `docs/phase5_structure.md`. On conflict the docs file wins.
 
 ## Scope
 
-Two email flows, both HTML from maintained template files. Neither flow sets
-status, approves, rejects, or auto-escalates anything.
+Structural only. No eligibility, risk, approval, or notification logic changes. No OCR work.
 
-1. Applicant decision email: fired off Filter Unlogged Approvals output, after
-   Append Approval Rows succeeds. Same idempotent dedupe, no second source.
-2. Reviewer digest: once-daily 08:00 trigger, separate branch. Pending Review
-   rows that are Fail, Needs Review, or High risk. Zero rows means no send.
+1. Digest chain moves to a second workflow, `Clean Energy Developer Vetting - Digest` (ffTWNQYrR3USshti): Daily 08:00 Digest, Read Settings, Digest Settings, Read Applications for Digest, Filter Digest Rows, Build Digest Email, Digest Live?, Send Digest Email. Logic unchanged.
+2. Both workflows replace the hardcoded settings Code node with a Google Sheets node reading the Settings tab plus a small Code node folding key/value rows into the same flat object downstream nodes already expect. REVIEWER_EMAILS splits from comma string to array in the fold; numeric strings cast to numbers. Reference logic in `scripts/settings.js`, checks in `scripts/settings.check.mjs`.
+3. Applicant chain stays in the main workflow: it shares the approval dedupe (Filter Unlogged Approvals) with the approval gate, splitting it would duplicate that logic.
 
-## Reason mapping (deterministic Code lookup, no AI)
+## TEST_MODE
 
-1. review_note filled: used verbatim (HTML-escaped at fill time).
-2. Otherwise: capacity-below-minimum and licensing-unlicensed sentences from
-   eligibility_reason (both present: combined).
-3. Approved with no note: eligibility-criteria-met default.
-4. Anything else Rejected with no mapping: generic fallback, no raw internal
-   phrasing or confidence scores leak.
-
-Template: templates/applicant_decision_email.html. Approved: green banner,
-"Application Approved". Rejected: measured amber, "Application Not Approved".
-Filled: organization, project type, reference id, reason text (all escaped).
-
-## Digest mapping
-
-Row badges: High risk red, Needs Review amber, Fail amber. reason_summary is
-eligibility_reason plus risk_reason appended when risk is High (internal
-audience). Wrapped in templates/reviewer_digest_email.html, sent to
-REVIEWER_EMAILS. Sent from the live run only when Build Digest Email emits an
-item and the Digest Live? gate passes.
-
-## Config additions
-
-- REVIEWER_EMAILS (list, placeholder [bigsmartt@protonmail.com])
-- APPLICANT_EMAIL_CC_REVIEWERS (boolean, default true)
-- NOTIFICATIONS_LIVE (boolean, default false). False means build everything
-  but short-circuit both IF gates so no Gmail node executes. Ayodele flips to
-  true only after signing off the draft copy.
+Live Config had TEST_MODE true, meaning Select Unprocessed only ever matched TEST_APPLICATION_ID. The Settings tab carries TEST_MODE FALSE as the likely-correct value. Ayodele confirmed FALSE before this phase went live.
 
 ## Test plan
 
-- Local: scripts/notifications.js reference logic plus
-  scripts/notifications.check.mjs (16 assertions: reason priority, mapping,
-  escaping, filter, badges, digest counts, null-on-empty, injection). Must
-  print ALL PASS.
-- Live: pinned branch tests on the 39-node workflow. Applicant chain:
-  pinned decided row with reviewer note, assert green banner, verbatim
-  reason, escaped org, CC set, Notifications Live? false output, Gmail not
-  executed. Digest chain: pinned mixed rows, assert Fail and High kept,
-  clean row dropped, badges and summary correct, Digest Live? false output,
-  empty-digest case emits nothing.
+- Local: node scripts/settings.check.mjs (13 assertions: sheet-shaped rows fold to the flat object, numerics cast, booleans parse, reviewers split, defaults hold for missing keys, unknown keys ignored). Must print ALL PASS.
+- Local regression: node scripts/approvalGate.check.mjs (Phase 3 suite, unchanged), node scripts/notifications.check.mjs (18), node scripts/riskScoring.check.mjs (Phase 2).
+- Live: verifier run on the separate digest workflow over pinned rows (settings fold from the sheet, filter, badges, guard, no-send on empty); manual run of the main workflow (settings fold, Select Unprocessed over live rows, approval branch no-op). Ayodele re-runs the end-to-end after merge and reports in prompt.txt.
 
 ## Status
 
-Built live in n8n (workflow 906t7WmLpmNY2SuW, 39 nodes), tested green in
-executions 208/211 plus local script, repo JSON re-synced. Review recorded
-in `.pipeline/review.md`.
+Built live in n8n, tested green (see test-results), both repo JSONs re-synced. Review recorded in `.pipeline/review.md`.

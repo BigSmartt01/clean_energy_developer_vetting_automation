@@ -4,6 +4,16 @@ Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs
 
 ## 2026-11-08
 
+### Phase 5: workflow split plus centralized settings
+
+- Digest chain moved to a second workflow, `Clean Energy Developer Vetting - Digest` (8 nodes). Chain unchanged: Daily 08:00 Digest -> Read Settings -> Digest Settings -> Read Applications for Digest -> Filter Digest Rows -> Build Digest Email -> Digest Live? -> Send Digest Email. Builder and filter code byte-identical to the Phase 4 build.
+- Main workflow is back to 34 nodes with zero digest references. New Read Settings node reads the tracker Settings tab, Config folds the key/value rows into the same flat 11-key object the old literal returned, so Select Unprocessed and Build Applicant Email read $('Config') unchanged. Applicant chain stays put since it shares the approval dedupe.
+- Settings mirror debt gone. Thresholds, TEST_MODE, REVIEWER_EMAILS, and the live toggles are edited in the sheet Settings tab only. The fold splits REVIEWER_EMAILS from comma string to array, casts numeric strings to numbers, parses TRUE/FALSE strings, and falls back to defaults on missing keys. Reference logic in scripts/settings.js, 13 checks in scripts/settings.check.mjs, ALL PASS.
+- TEST_MODE is FALSE in the Settings tab, confirmed by Ayodele before go-live. Live main run (execution 230) folded false from live data, Select Unprocessed emitted zero items, approval branch ran clean with zero new decisions.
+- Live digest run (execution 228, pinned rows): settings fold produced the flat object, filter kept the 1 Fail row, builder produced the 1-row digest with amber badge and send_allowed true, Send executed. Settings tab read verified via temp workflow (execution 229, 11 keys, archived after).
+- Regression green: approvalGate Phase 3 suite, notifications 18/18, riskScoring. Reverted an out-of-scope approvalGate.js edit from the previous session, live node untouched.
+- Still nothing that lets the workflow set status. Nothing on OCR, queued as Phase 6.
+
 ### Phase 4 fix: digest Config reference plus live send
 
 - Ayodele's manual digest test exposed a real bug: Build Digest Email read $('Config'), but the Daily 08:00 Digest execution never runs Config, so the node threw "no connection back to Config". Fixed with a Digest Settings node right after the daily trigger mirroring the notification keys; the builder reads $('Digest Settings').

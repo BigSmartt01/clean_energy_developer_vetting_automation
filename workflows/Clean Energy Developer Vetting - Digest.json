@@ -1,0 +1,274 @@
+{
+  "name": "Clean Energy Developer Vetting - Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "e50ba839-d21c-403e-a3a5-af9451bbf49b",
+      "name": "Daily 08:00 Digest",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "8ff6be09-e50c-40c6-a327-c2633fb46ee2",
+      "name": "Read Settings",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Settings"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase 5 centralized settings. Reads the Settings tab (key/value/notes)\n// via Read Settings and folds it into the flat object downstream nodes\n// expect. Reference logic: scripts/settings.js.\nconst rows = $('Read Settings').all().map((i) => i.json);\nfunction pick(row, names) {\n  for (const n of names) {\n    const v = row[n];\n    if (v !== undefined && v !== null && String(v).trim() !== '') return v;\n  }\n  return undefined;\n}\nconst map = {};\nfor (const row of rows) {\n  const k = pick(row, ['key', 'Key', 'KEY', 'setting', 'Setting', 'name', 'Name']);\n  if (k === undefined) continue;\n  const v = pick(row, ['value', 'Value', 'VALUE']);\n  map[String(k).trim().toUpperCase()] = v === undefined ? '' : v;\n}\nfunction toBool(v) { return v === true || v === 1 || String(v ?? '').trim().toUpperCase() === 'TRUE'; }\nfunction toNum(v, fb) { const s = String(v ?? '').trim(); if (!s) return fb; const n = Number(s); return Number.isFinite(n) ? n : fb; }\nfunction reviewers(v, fb) {\n  const list = (Array.isArray(v) ? v : String(v ?? '').split(',')).map((s) => String(s || '').trim()).filter(Boolean);\n  return list.length ? list : fb.slice();\n}\nconst settings = { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, RISK_CONFIDENCE_HIGH_FLOOR: 0.75, RISK_CAPACITY_MISMATCH_MEDIUM_PCT: 20, RISK_CAPACITY_MISMATCH_HIGH_PCT: 50, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg', TEST_MODE: false, TEST_APPLICATION_ID: '9f58adc9-79fb-4903-b189-381a9492a7e6', REVIEWER_EMAILS: ['bigsmartt@protonmail.com', 'ayodelevectar@gmail.com'], APPLICANT_EMAIL_CC_REVIEWERS: true, NOTIFICATIONS_LIVE: true };\nif (map.MIN_CAPACITY_KW !== undefined) settings.MIN_CAPACITY_KW = toNum(map.MIN_CAPACITY_KW, settings.MIN_CAPACITY_KW);\nif (map.CONFIDENCE_REVIEW_THRESHOLD !== undefined) settings.CONFIDENCE_REVIEW_THRESHOLD = toNum(map.CONFIDENCE_REVIEW_THRESHOLD, settings.CONFIDENCE_REVIEW_THRESHOLD);\nif (map.RISK_CONFIDENCE_HIGH_FLOOR !== undefined) settings.RISK_CONFIDENCE_HIGH_FLOOR = toNum(map.RISK_CONFIDENCE_HIGH_FLOOR, settings.RISK_CONFIDENCE_HIGH_FLOOR);\nif (map.RISK_CAPACITY_MISMATCH_MEDIUM_PCT !== undefined) settings.RISK_CAPACITY_MISMATCH_MEDIUM_PCT = toNum(map.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, settings.RISK_CAPACITY_MISMATCH_MEDIUM_PCT);\nif (map.RISK_CAPACITY_MISMATCH_HIGH_PCT !== undefined) settings.RISK_CAPACITY_MISMATCH_HIGH_PCT = toNum(map.RISK_CAPACITY_MISMATCH_HIGH_PCT, settings.RISK_CAPACITY_MISMATCH_HIGH_PCT);\nif (map.SHEET_ID !== undefined) settings.SHEET_ID = String(map.SHEET_ID).trim();\nif (map.TEST_APPLICATION_ID !== undefined) settings.TEST_APPLICATION_ID = String(map.TEST_APPLICATION_ID).trim();\nif (map.TEST_MODE !== undefined) settings.TEST_MODE = toBool(map.TEST_MODE);\nif (map.APPLICANT_EMAIL_CC_REVIEWERS !== undefined) settings.APPLICANT_EMAIL_CC_REVIEWERS = toBool(map.APPLICANT_EMAIL_CC_REVIEWERS);\nif (map.NOTIFICATIONS_LIVE !== undefined) settings.NOTIFICATIONS_LIVE = toBool(map.NOTIFICATIONS_LIVE);\nif (map.REVIEWER_EMAILS !== undefined) settings.REVIEWER_EMAILS = reviewers(map.REVIEWER_EMAILS, settings.REVIEWER_EMAILS);\nreturn [{ json: settings }];"
+      },
+      "id": "a6e644b7-8b8b-44e8-bb5c-2ad3cd237015",
+      "name": "Digest Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Applications"
+        },
+        "options": {}
+      },
+      "id": "27921b56-6910-4ed2-9481-d095fa9e5687",
+      "name": "Read Applications for Digest",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        128
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase 4 digest filter. Reference logic: scripts/notifications.js\n// (filterDigestRows). Pending Review, not a sample, and needing a human:\n// eligibility Fail or Needs Review, or risk_level High.\nconst rows = $input.all();\nfunction isSample(v) { return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE'; }\nconst kept = rows.filter((item) => {\n  const j = item.json;\n  if (isSample(j.is_sample)) return false;\n  if (!String(j.application_id ?? '').trim()) return false;\n  if (String(j.status ?? '').trim() !== 'Pending Review') return false;\n  const elig = String(j.eligibility_result || '').trim();\n  const risk = String(j.risk_level || '').trim();\n  return elig === 'Fail' || elig === 'Needs Review' || risk === 'High';\n});\nconsole.log('Filter Digest Rows: ' + kept.length + ' row(s) needing review');\nreturn kept.map((item) => ({ json: item.json }));"
+      },
+      "id": "93206248-7c12-4f8c-8e5f-d59a6fc294c1",
+      "name": "Filter Digest Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        128
+      ]
+    },
+    {
+      "id": "1191ac8e-c38f-467e-9980-3f0bcb29e2ae",
+      "name": "Build Digest Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        128
+      ],
+      "parameters": {
+        "jsCode": "// Phase 4 digest builder. Reference logic: scripts/notifications.js.\n// Row and email templates mirrored from templates/reviewer_digest_row.html\n// and templates/reviewer_digest_email.html. Zero matching rows returns []\n// so no empty digest is ever sent. Settings come from $('Digest Settings')\n// because the Daily trigger execution never runs the Config node.\nconst ROW_TEMPLATE = `<tr>\n  <td style=\"padding:14px 16px;background-color:#f9fafb;border-radius:8px;border-left:4px solid {{ROW_ACCENT_COLOR}};\">\n    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n      <tr>\n        <td>\n          <p style=\"margin:0 0 2px;color:#1f2937;font-size:14px;font-weight:600;\">{{DEVELOPER_NAME}} &middot; {{ORGANIZATION}}</p>\n          <p style=\"margin:0;color:#6b7280;font-size:12px;\">{{PROJECT_TYPE}} &middot; Ref {{APPLICATION_ID}}</p>\n        </td>\n        <td align=\"right\" valign=\"top\">\n          <span style=\"display:inline-block;background-color:{{BADGE_COLOR}};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;\">{{BADGE_TEXT}}</span>\n        </td>\n      </tr>\n      <tr>\n        <td colspan=\"2\" style=\"padding-top:8px;\">\n          <p style=\"margin:0;color:#374151;font-size:13px;line-height:1.5;\">{{REASON_SUMMARY}}</p>\n        </td>\n      </tr>\n    </table>\n  </td>\n</tr>\n<tr><td style=\"height:10px;line-height:10px;font-size:0;\">&nbsp;</td></tr>`;\nconst EMAIL_TEMPLATE = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{{SUBJECT}}</title>\n</head>\n<body style=\"margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;\">\n  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#f4f5f7;padding:32px 0;\">\n    <tr>\n      <td align=\"center\">\n        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);\">\n          <tr>\n            <td style=\"background-color:#1f2937;padding:28px 32px;\">\n              <p style=\"margin:0;color:#ffffff;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.85;\">Clean Energy Developer Vetting</p>\n              <h1 style=\"margin:8px 0 0;color:#ffffff;font-size:22px;font-weight:700;\">{{ROW_COUNT}} application{{PLURAL_S}} awaiting review</h1>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:24px 32px 8px;\">\n              <p style=\"margin:0 0 20px;color:#374151;font-size:14px;line-height:1.6;\">Daily digest of applications currently Pending Review that failed eligibility, need review, or scored High risk. Open the tracker to act.</p>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:0 32px 24px;\">\n              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n                {{ROW_BLOCKS}}\n              </table>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:0 32px 28px;\">\n              <a href=\"{{SHEET_URL}}\" style=\"display:inline-block;background-color:#1f2937;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 20px;border-radius:6px;\">Open the tracker</a>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\nfunction escapeHtml(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\nfunction fillTemplate(t, values) { let out = String(t); for (const k of Object.keys(values)) out = out.split('{{' + k + '}}').join(String(values[k] ?? '')); return out; }\nconst cfg = $('Digest Settings').first().json;\nconst reviewers = Array.isArray(cfg.REVIEWER_EMAILS) ? cfg.REVIEWER_EMAILS.map((s) => String(s || '').trim()).filter(Boolean) : [];\nconst live = cfg.NOTIFICATIONS_LIVE === true || String(cfg.NOTIFICATIONS_LIVE || '').trim().toUpperCase() === 'TRUE';\nconst sheetUrl = 'https://docs.google.com/spreadsheets/d/' + String(cfg.SHEET_ID || '') + '/edit';\nlet rows = [];\ntry { rows = $('Filter Digest Rows').all().map((i) => i.json); } catch (e) { rows = []; }\nif (!rows.length) return [];\nconst blocks = rows.map((j) => {\n  const isHigh = String(j.risk_level || '').trim() === 'High';\n  const badge = isHigh ? { text: 'High risk', color: '#dc2626' } : (String(j.eligibility_result || '').trim() === 'Needs Review' ? { text: 'Needs review', color: '#d97706' } : { text: 'Fail', color: '#d97706' });\n  const elig = String(j.eligibility_reason || '').trim();\n  const risk = String(j.risk_reason || '').trim();\n  const summary = (isHigh && risk) ? (elig ? elig + '; ' + risk : risk) : elig;\n  return fillTemplate(ROW_TEMPLATE, { ROW_ACCENT_COLOR: badge.color, BADGE_COLOR: badge.color, BADGE_TEXT: badge.text, DEVELOPER_NAME: escapeHtml(j.developer_name), ORGANIZATION: escapeHtml(j.organization), PROJECT_TYPE: escapeHtml(j.project_type), APPLICATION_ID: escapeHtml(j.application_id), REASON_SUMMARY: escapeHtml(summary) });\n}).join('');\nconst count = rows.length;\nconst subject = count + ' application' + (count === 1 ? '' : 's') + ' awaiting review - Clean Energy Developer Vetting digest';\nconst html = fillTemplate(EMAIL_TEMPLATE, { SUBJECT: subject, ROW_COUNT: String(count), PLURAL_S: count === 1 ? '' : 's', ROW_BLOCKS: blocks, SHEET_URL: sheetUrl });\nreturn [{ json: { to: reviewers.join(','), subject, html_body: html, row_count: count, send_allowed: live && reviewers.length > 0 } }];"
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.send_allowed }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "id": "9855278d-65c9-4ce6-9cb3-c5e6ac9038e8",
+      "name": "Digest Live?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1392,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "emailType": "html",
+        "message": "={{ $json.html_body }}",
+        "operation": "send",
+        "options": {
+          "appendAttribution": false
+        },
+        "resource": "message",
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}"
+      },
+      "id": "2a1dab96-6203-47c7-99ff-206784b18cf1",
+      "name": "Send Digest Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1616,
+        128
+      ],
+      "webhookId": "ffec133a-4bb9-416d-86d1-5ff346d8ef0d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "guWENm6G1PcUASDw",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 08:00 Digest": {
+      "main": [
+        [
+          {
+            "node": "Read Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Settings": {
+      "main": [
+        [
+          {
+            "node": "Digest Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Digest Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Applications for Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Applications for Digest": {
+      "main": [
+        [
+          {
+            "node": "Filter Digest Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Digest Rows": {
+      "main": [
+        [
+          {
+            "node": "Build Digest Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Digest Email": {
+      "main": [
+        [
+          {
+            "node": "Digest Live?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Digest Live?": {
+      "main": [
+        [
+          {
+            "node": "Send Digest Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "pinData": {},
+  "tags": []
+}
