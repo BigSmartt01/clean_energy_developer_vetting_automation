@@ -1,21 +1,21 @@
-# Handoff: Claude Code -> Ayodele (Phase 2 done, this session)
+# Handoff: Claude Code -> Ayodele (Phase 3 done, this session)
 
-Date: 2026-11-06
+Date: 2026-11-08
 
-Phase 2 shipped live in n8n (workflow 906t7WmLpmNY2SuW, 25 nodes) and verified in execution 198 (manual, success, 23:53 UTC). Verdict SHIP in `.pipeline/review.md`. Details in `.pipeline/changes.md` and `.pipeline/test-results.md`.
+Phase 3 shipped live in n8n (workflow 906t7WmLpmNY2SuW, 30 nodes) and verified in executions 201/204/205 (manual, success). Verdict SHIP in `.pipeline/review.md`. Details in `.pipeline/changes.md` and `.pipeline/test-results.md`.
 
 ## What shipped
 
-Risk Scoring node after Eligibility Filter: first-match High/Medium/Low, mismatch = abs(stated minus extracted) / stated * 100, skipped when extracted is UNREADABLE or stated missing/zero. Config holds RISK_CONFIDENCE_HIGH_FLOOR 0.75 plus mismatch bands 20/50; low floor reuses CONFIDENCE_REVIEW_THRESHOLD 0.6. Update Application Row carries risk_level and risk_reason in the same single write-back, status still Pending Review. Build Audit Rows emits 3 items per application (extraction/AI, eligibility/System verbatim, risk_scoring/System verbatim) with one shared timestamp; Append Audit Rows writes them to Audit Log.
+Approval branch off Config, no new trigger: the Sheets Trigger needs a credential this instance lacks, so the check rides the existing schedule. Chain reads Applications, filters Approved/Rejected (samples and blank ids skipped), reads Audit Log once, appends one approval row per unlogged decision (stage approval, Human, shared timestamp, notes blank). Detail carries status plus reviewer plus optional note; blank reviewer is logged, never blocking. Idempotent: re-fires append nothing. The workflow still never sets status, reviewer, or note.
 
 ## Test evidence
 
-Fixture row 9f58adc9-79fb-4903-b189-381a9492a7e6 via TEST_MODE: extraction 12 kW licensed 0.9, eligibility Pass, risk High on 94.9 pct mismatch (stated 234 vs extracted 12). Applications row 5 plus Audit Log rows 2-4 confirmed on sheet read-back. Local script `node scripts/riskScoring.check.mjs` passes.
+Baseline on the live sheet found zero decided rows and stopped cleanly. Pinned branch test detected one Approved row with the exact detail wording; re-fire with the approval entry present emitted zero. Local script `node scripts/approvalGate.check.mjs` passes. Temp workflows archived. Fixture row never touched, stays Pending Review.
 
 ## Repo synced this turn
 
-Repo JSON re-synced with live ids and positions (was stale at Phase 1.2: 22 nodes, no RISK constants, no audit chain). `docs/changelog.md` has the Phase 2 entry, `AGENTS.md` column lists updated, `.pipeline/spec.md` status closed.
+Repo JSON re-synced with live ids and positions (was 25 nodes, now 30). `docs/changelog.md` has the Phase 3 entry, `AGENTS.md` column list includes reviewed_by and review_note, `.pipeline/spec.md` status closed. Temp SDK builder source kept at workflows/approval_branch_test.sdk.ts.
 
 ## Your call
 
-Merge on SHIP per the pipeline. Next is the approval gate or notifications, whichever the architect specs next. Still nothing on OCR.
+Merge on SHIP per the pipeline. Natural next is notifications (it needs this structured approval event to fire on), but that is not authorized yet. Still nothing on OCR.

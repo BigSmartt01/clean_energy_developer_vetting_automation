@@ -2,6 +2,17 @@
 
 Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs, or agent convention is recorded here.
 
+## 2026-11-08
+
+### Phase 3: approval gate
+
+- New approval branch off Config, no new trigger node: the Google Sheets Trigger needs a trigger-OAuth credential this instance lacks, so the check rides the existing Every-5-Minutes schedule. Chain: Read Applications for Approvals -> Filter Approval Decisions -> Read Audit Log (executeOnce) -> Filter Unlogged Approvals -> Append Approval Rows. Runs every schedule and manual execution, ignores TEST_MODE by design.
+- Filter keeps rows with status exactly Approved or Rejected, skips samples and blank ids. Pending Review and blank rows never pass.
+- Idempotent append: one Audit Log row per newly detected decision (stage approval, Human, shared timestamp, notes blank). detail = status plus reviewer plus optional note; blank reviewer logs "(reviewer not recorded)" and never blocks. Re-fires append nothing.
+- Workflow still never sets status. Update Application Row untouched, reviewed_by and review_note never written by automation.
+- Live tests: baseline execution 201 on the real sheet found zero decided rows and stopped cleanly; branch test 204 detected one Approved row with the exact detail wording; idempotency test 205 emitted zero on re-fire. Local checks via node scripts/approvalGate.check.mjs pass. Temp test workflows archived. Fixture row untouched, stays Pending Review.
+- Repo JSON re-synced with live ids and positions (30 nodes). Still nothing on notifications or OCR.
+
 ## 2026-11-06
 
 ### Phase 2: risk scoring plus Audit Log writes

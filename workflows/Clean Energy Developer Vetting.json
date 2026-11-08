@@ -681,6 +681,203 @@
         2660,
         260
       ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Applications",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "35ca25f7-8392-4022-83a8-eb80318a3b74",
+      "name": "Read Applications for Approvals",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        352,
+        320
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nfunction isSample(v) { return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE'; }\nfunction isDecided(v) { const s = String(v ?? '').trim(); return s === 'Approved' || s === 'Rejected'; }\nconst decided = rows.filter((item) => {\n  const j = item.json;\n  if (isSample(j.is_sample)) return false;\n  if (!String(j.application_id ?? '').trim()) return false;\n  return isDecided(j.status);\n});\nconsole.log('Filter Approval Decisions: ' + decided.length + ' decided row(s)');\nreturn decided.map((item) => ({ json: item.json }));"
+      },
+      "id": "42e93eff-3561-4856-a4b5-9a0005dc7f20",
+      "name": "Filter Approval Decisions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "4b075c72-c509-4a07-9307-62507d4bf8cd",
+      "name": "Read Audit Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        320
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let decisions = [];\ntry { decisions = $('Filter Approval Decisions').all().map((i) => i.json); } catch (e) { decisions = []; }\nconst auditRows = $input.all().map((i) => i.json);\nconst logged = new Set();\nfor (const r of auditRows) {\n  if (String(r.stage || '').trim().toLowerCase() !== 'approval') continue;\n  const id = String(r.application_id || '').trim();\n  if (id) logged.add(id);\n}\nconst ts = new Date().toISOString();\nconst out = [];\nfor (const d of decisions) {\n  const id = String(d.application_id || '').trim();\n  if (!id || logged.has(id)) continue;\n  const status = String(d.status || '').trim();\n  const reviewer = String(d.reviewed_by ?? '').trim() || '(reviewer not recorded)';\n  const note = String(d.review_note ?? '').trim();\n  let detail = 'status set to ' + status + ' by ' + reviewer;\n  if (note) detail += ': ' + note;\n  out.push({ json: { timestamp: ts, application_id: id, developer_name: d.developer_name || '', stage: 'approval', detail, decision_source: 'Human', notes: '' } });\n}\nconsole.log('Filter Unlogged Approvals: ' + out.length + ' new approval(s)');\nreturn out;"
+      },
+      "id": "01e43174-721a-4fbd-8264-3f713849f578",
+      "name": "Filter Unlogged Approvals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "application_id": "={{ $json.application_id }}",
+            "developer_name": "={{ $json.developer_name }}",
+            "stage": "={{ $json.stage }}",
+            "detail": "={{ $json.detail }}",
+            "decision_source": "={{ $json.decision_source }}",
+            "notes": "={{ $json.notes }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "application_id",
+              "displayName": "application_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "developer_name",
+              "displayName": "developer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "detail",
+              "displayName": "detail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "decision_source",
+              "displayName": "decision_source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "676a8573-d462-4443-84d9-ff8f5d35fe00",
+      "name": "Append Approval Rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1248,
+        320
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      }
     }
   ],
   "connections": {
@@ -711,6 +908,11 @@
         [
           {
             "node": "Read Applications",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Applications for Approvals",
             "type": "main",
             "index": 0
           }
@@ -968,6 +1170,50 @@
         [
           {
             "node": "Normalize Doc Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Applications for Approvals": {
+      "main": [
+        [
+          {
+            "node": "Filter Approval Decisions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Approval Decisions": {
+      "main": [
+        [
+          {
+            "node": "Read Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Audit Log": {
+      "main": [
+        [
+          {
+            "node": "Filter Unlogged Approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Unlogged Approvals": {
+      "main": [
+        [
+          {
+            "node": "Append Approval Rows",
             "type": "main",
             "index": 0
           }

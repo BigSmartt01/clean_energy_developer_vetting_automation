@@ -29,7 +29,7 @@ Tabs (already built, do not recreate):
   project_type, capacity_kw, region, doc_urls, extracted_capacity_kw,
   extracted_certifications, extracted_licensing_status, extraction_confidence,
   eligibility_result, eligibility_reason, status, is_sample, risk_level,
-  risk_reason.
+  risk_reason, reviewed_by, review_note.
   Dropdowns are live on eligibility_result (Pass/Fail/Needs Review) and status
   (Pending Review/Approved/Rejected). Skip rows where is_sample is TRUE.
   Write-back matches application_id.
