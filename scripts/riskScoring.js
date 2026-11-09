@@ -42,9 +42,18 @@ function extractionDetail(item) {
   const certs = String(item.extracted_certifications ?? 'UNREADABLE');
   const lic = String(item.extracted_licensing_status ?? 'UNREADABLE');
   const conf = Number(item.extraction_confidence);
-  return 'extracted_capacity_kw ' + cap + ', extracted_certifications ' + certs +
+  let detail = 'extracted_capacity_kw ' + cap + ', extracted_certifications ' + certs +
     ', extracted_licensing_status ' + lic + ', extraction_confidence ' +
     (Number.isFinite(conf) ? conf : 0);
+  // Phase 6 OCR provenance suffix. Fetch Documents counts readable docs
+  // recovered via OCR (ocr_doc_count of readable_doc_count). Appended only
+  // when OCR rescued at least one doc; never replaces the reason text.
+  const ocr = Number(item.ocr_doc_count);
+  const total = Number(item.readable_doc_count);
+  if (Number.isFinite(ocr) && ocr > 0 && Number.isFinite(total) && total > 0) {
+    detail += ' (OCR used for ' + ocr + ' of ' + total + ' docs)';
+  }
+  return detail;
 }
 
 function buildAuditRows(item, timestamp) {

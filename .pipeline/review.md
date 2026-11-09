@@ -1,12 +1,50 @@
-# Pipeline review: Phase 5 workflow split plus centralized settings
+# Pipeline review: Phase 6 OCR fallback for scanned PDFs
 
-## Checks (2026-11-08, executions 228/229/230, local suites PASS)
+## Checks (local suites plus live execution 240 this turn)
 
-1. Split matches the spec and the stated reason: digest chain lives in ffTWNQYrR3USshti (8 nodes), applicant chain stays in the main workflow sharing the approval dedupe. No duplicated dedupe logic. Hold.
-2. Settings single source of truth: both workflows read the live Settings tab and fold to the same flat shape; the Config/Digest Settings mirror is gone; reference logic plus 13 checks in scripts/settings.js; live tab verified row by row. Hold.
-3. Out-of-scope edit caught and reverted: the approvalGate.js id-key change broke 2 Phase 3 checks and diverged from the live node; reverted, suite green, live node untouched. Hold.
-4. No logic drift: eligibility, risk, approval, and notification node code is byte-identical to the Phase 3/4 builds (digest builder/filter copied verbatim, applicant builder reads $('Config') as before). Zero-item digest still sends nothing. Hold.
-5. Hard constraints: no status writes, deterministic logic only, TEST_MODE false confirmed by Ayodele before go-live. Hold.
-6. Docs and sync: changelog entry, `.pipeline/` handoffs, both repo JSONs re-synced (main 34 nodes with zero digest refs, digest 8 nodes with trigger precision and Gmail fields verified), architect handoff carries the improvements.md answers and the Phase 6 question. Hold.
+1. Scope holds: fetch path only. The diff touches Normalize (eligibility stamp
+   plus binary passthrough), four new OCR nodes, Fetch Documents (two
+   counters), Build Audit Rows (suffix), and Config (three keys). Update
+   Application Row, eligibility, risk, approval, digest, and applicant nodes
+   are untouched. No status writes. Hold.
+2. Six checks consolidated without loss: Normalize computes ocrEligible (docOk
+   false, real PDF, bytes within cap, worthy note) via the unit-tested helper;
+   Needs OCR? ANDs OCR_ENABLED, isPdf, ocrEligible. The truth table covers
+   every spec negative (interstitial, HTTP/auth, missing/oversize binary,
+   non-PDF, disabled flag). Hold.
+3. The one real bug found in self-review is fixed: OCR Normalize first sourced
+   Split rows with a first-item fallback, which would misroute rows in
+   multi-doc loops. It now pairs by index against the true branch (one output
+   per input, alwaysOutputData) and matches originalUrl first, taking the
+   paired needy row when the URL was stripped. Never a first-item fallback for
+   routing. Hold.
+4. No secret in the repo: OCR Request carries no credential, the key path is a
+   UI-attached httpHeaderAuth documented in node notes and changes.md, only
+   non-secret tunables live in Settings. Ships disabled, so nothing reaches
+   the node before Ayodele attaches the key. Hold.
+5. Spec conflict resolved per convention (durable wins): Digest Settings stays
+   untouched. The working spec suggested a byte-comparable fold; the durable
+   spec says Digest Settings is untouched. Implementation follows the durable
+   spec, and the working copy now matches. Hold.
+6. Grouping restored plus drift fixed, all live via MCP (no re-import asked):
+   the 38-node JSON going live had wiped the 3 node groups and the repo JSON
+   never carried them, so canvas grouping was gone. Restored Read and Select
+   Applications, Risk Scoring and Audit Log, and Approval Gate, and added OCR
+   Fallback (scanned PDFs) for the four new nodes. Same pass fixed param
+   drift the live-vs-repo diff exposed: Merge OCR Results append mode, OCR
+   Request language parameterType formData, Send Applicant Email
+   resource/operation/emailType (the Phase 5 Gmail fix, gone missing live).
+   Repo JSON re-synced from live (groups, ids, positions): post-sync diff
+   ZERO. Hold.
+7. Live no-regression confirmed: execution 240 (manual, live sheet, success)
+   folded the flat 14-key object with TEST_MODE false and the three OCR keys
+   at defaults, Select Unprocessed zero items, approval branch zero new
+   decisions. Hold.
+
+## Remaining live gap (Ayodele only)
+
+The TEST_MODE fixture run and the negative run still need the OCR.space
+credential attached and the scanned-PDF fixture row created, both Ayodele
+steps in the n8n UI. Final sign-off waits on those two runs.
 
 Verdict: SHIP

@@ -2,6 +2,31 @@
 
 Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs, or agent convention is recorded here.
 
+## 2026-11-09
+
+### Phase 6 OCR fallback built (Code session, pushed live via MCP)
+
+- Built the Phase 6 OCR branch per docs/phase6_ocr.md on the main workflow (now 38 nodes): Normalize Doc Text stamps ocrEligible plus pipeline-only docSource and passes binary only for OCR-bound docs, then Needs OCR? (IF, OCR_ENABLED plus isPdf plus ocrEligible) routes worthy PDFs to OCR Request (HTTP POST to OCR.space, multipart bytes, language from OCR_LANGUAGE, 30s timeout, retry 3, continueOnFail) then OCR Normalize (parses OCR JSON per document, 50-char floor, 12000 cap, docSource ocr, index-paired Split sourcing, no first-item fallback) then Merge OCR Results (append) back into Aggregate Docs. Passthrough feeds the merge directly. Concatenation, the single AI call, and the skip-AI rule are unchanged.
+- Config fold extended with OCR_ENABLED false, OCR_LANGUAGE eng, OCR_MAX_FILE_BYTES 1048576. Ships disabled, so nothing reaches OCR before go-live. Digest Settings intentionally untouched (digest never OCRs; durable spec overrides the working copy on this point).
+- Fetch Documents counts readable_doc_count and ocr_doc_count without changing SOURCE or fetchNotes behavior. Build Audit Rows appends the OCR provenance suffix to the extraction detail only when OCR rescued docs. Same sheet columns, same 3-row audit pattern, no status writes, no digest/applicant/approval/eligibility/risk rule changes.
+- Reference plus checks: scripts/settings.js and settings.check.mjs (18 assertions), scripts/ocrRouting.check.mjs (new, 26 assertions on the trigger truth table and response parsing), scripts/riskScoring.js and riskScoring.check.mjs (provenance assertions). Regression green: approvalGate Phase 3, notifications 18/18. Code-node compile and graph validation pass.
+- Pushed live via MCP update, no re-import needed. Manual execution 240 (success): Config folds the flat 14-key object from the live sheet with the OCR keys at defaults, Select Unprocessed zero items, approval branch zero new decisions. Repo JSON re-synced from live (groups, ids, positions); post-sync diff zero.
+- Grouping restored live: the 38-node JSON going live had wiped the 3 canvas node groups (the repo JSON never carried them). Restored Read and Select Applications, Risk Scoring and Audit Log, and Approval Gate, and added OCR Fallback (scanned PDFs) for the four new nodes. Same pass fixed param drift the live-vs-repo diff exposed: Merge OCR Results append mode, OCR Request language formData type, Send Applicant Email resource/operation/emailType (the Phase 5 Gmail fix, gone missing live).
+- Credential and fixture runs are Ayodele steps in n8n: attach an httpHeaderAuth credential (header apikey) holding the OCR.space key to OCR Request, add the three Settings rows, run TEST_MODE against the scanned-PDF fixture (expect 2 SOURCE blocks, Pass, 3 audit rows with the OCR suffix) plus the oversized/corrupt negative run, report in prompt.txt. No key in Settings, the repo, node params, or logs.
+- Spec conflict resolved: the working copy .pipeline/spec.md said Digest Settings gets the identical fold for byte-comparability, but the durable docs/phase6_ocr.md says it is untouched. Implementation follows the durable spec, and the working copy is now corrected to match.
+
+### Phase 5 live verification and applicant mail confirmation
+
+- Senior architect re-verified Phase 5 live via n8n MCP: main 906t7WmLpmNY2SuW (34 nodes) and digest ffTWNQYrR3USshti (8 nodes) match the repo JSONs, key node code identical, Config fold from the live Settings tab gives the flat 11-key object with TEST_MODE false.
+- Executions 230 and 231 confirm the main path: zero-item Select Unprocessed and a clean approval branch with zero new decisions. Digest execution 228 confirms the 1-row amber Fail digest with send_allowed true and Send executed.
+- Applicant mail question resolved: runs 231 and 233 correctly sent nothing because the approval entry from 2026-11-08T02:39:25 already exists (idempotent dedupe, no duplicate email). Ayodele retested with a new decision and confirmed the mail arrives.
+- Flags: both live workflows show active false, so schedules will not fire until activated. Config node note still says thresholds change in the node while Phase 5 moved them to the Settings tab. Cleanup candidate, no logic effect.
+
+### Phase 6 OCR spec drafted (senior architect)
+
+- Drafted docs/phase6_ocr.md per Ayodele: OCR as a per-document fallback after Normalize, gated by OCR_ENABLED plus isPdf, docOk false, byte size cap, and an OCR-worthy note denylist. Ships disabled, same sheet columns, same 3-row audit pattern with an OCR provenance suffix.
+- Desktop (junior architect) reviews for gaps on return. No build authorized yet.
+
 ## 2026-11-08
 
 ### Phase 5: workflow split plus centralized settings

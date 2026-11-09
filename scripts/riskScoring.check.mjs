@@ -1,6 +1,7 @@
 // Simulates the Phase 2 node code paths using the reference script logic.
 // Run: node scripts/riskScoring.check.mjs
-import { applyRiskScoring, buildAuditRows } from './riskScoring.js';
+// Phase 6: OCR provenance suffix appears only when OCR rescued docs.
+import { applyRiskScoring, buildAuditRows, extractionDetail } from './riskScoring.js';
 
 const cfg = {
   MIN_CAPACITY_KW: 5,
@@ -72,6 +73,32 @@ const failedRisk = applyRiskScoring(failedItem, cfg);
 console.log('fetch-failed risk:', JSON.stringify(failedRisk));
 if (failedRisk.risk_level !== 'High') {
   console.error('FAIL: expected High on UNREADABLE path');
+  process.exit(1);
+}
+
+// Phase 6: OCR provenance suffix only when OCR rescued docs.
+const noOcr = extractionDetail(eligibilityItem);
+if (/OCR used for/.test(noOcr)) {
+  console.error('FAIL: provenance suffix must not appear without OCR counts: ' + noOcr);
+  process.exit(1);
+}
+const rescued = extractionDetail({ ...eligibilityItem, ocr_doc_count: 1, readable_doc_count: 2 });
+if (!rescued.endsWith(' (OCR used for 1 of 2 docs)')) {
+  console.error('FAIL: expected provenance suffix, got: ' + rescued);
+  process.exit(1);
+}
+const zeroOcr = extractionDetail({ ...eligibilityItem, ocr_doc_count: 0, readable_doc_count: 2 });
+if (/OCR used for/.test(zeroOcr)) {
+  console.error('FAIL: zero OCR count must leave detail clean: ' + zeroOcr);
+  process.exit(1);
+}
+const ocrRows = buildAuditRows({ ...eligibilityItem, ...risk, ocr_doc_count: 1, readable_doc_count: 2 }, '2026-11-06T22:00:00.000Z');
+if (!ocrRows[0].detail.endsWith(' (OCR used for 1 of 2 docs)') || ocrRows[0].decision_source !== 'AI') {
+  console.error('FAIL: audit extraction row must carry suffix with AI source: ' + ocrRows[0].detail);
+  process.exit(1);
+}
+if (ocrRows[1].detail !== eligibilityItem.eligibility_reason || ocrRows[2].detail !== risk.risk_reason) {
+  console.error('FAIL: eligibility/risk reasons must stay verbatim with OCR suffix present');
   process.exit(1);
 }
 console.log('ALL PHASE 2 NODE-CODE CHECKS PASS');

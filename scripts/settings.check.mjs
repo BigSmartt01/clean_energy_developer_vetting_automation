@@ -38,7 +38,7 @@ check('reviewers comma string splits and trims',
   JSON.stringify(s.REVIEWER_EMAILS));
 check('sheet id and test id passthrough', s.SHEET_ID === '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg'
   && s.TEST_APPLICATION_ID === '9f58adc9-79fb-4903-b189-381a9492a7e6');
-check('flat shape keeps all 11 keys', Object.keys(s).sort().join(',') === Object.keys(DEFAULTS).sort().join(','),
+check('flat shape keeps all 14 keys (11 Phase 5 + 3 OCR)', Object.keys(s).sort().join(',') === Object.keys(DEFAULTS).sort().join(','),
   Object.keys(s).sort().join(','));
 
 // Missing keys fall back to defaults, never undefined.
@@ -56,6 +56,21 @@ check('parseReviewers trims, drops empties, handles arrays',
   JSON.stringify(parseReviewers('a@x.com, ,b@y.com ', [])) === JSON.stringify(['a@x.com', 'b@y.com'])
   && JSON.stringify(parseReviewers(['a@x.com', ' '], ['fb@z.com'])) === JSON.stringify(['a@x.com']));
 check('unknown keys ignored', foldSettings([{ key: 'NOPE', value: '1' }]).NOPE === undefined);
+
+// Phase 6 OCR keys: booleans parse, numeric casts, missing keys fall back.
+const ocrRows = [
+  { key: 'OCR_ENABLED', value: 'TRUE', notes: '' },
+  { key: 'OCR_LANGUAGE', value: 'fra', notes: '' },
+  { key: 'OCR_MAX_FILE_BYTES', value: '524288', notes: '' },
+];
+const ocr = foldSettings(ocrRows);
+check('OCR_ENABLED TRUE folds to true', ocr.OCR_ENABLED === true);
+check('OCR_LANGUAGE passes through', ocr.OCR_LANGUAGE === 'fra');
+check('OCR_MAX_FILE_BYTES casts to number', ocr.OCR_MAX_FILE_BYTES === 524288);
+check('missing OCR keys fall back to disabled defaults',
+  sparse.OCR_ENABLED === false && sparse.OCR_LANGUAGE === 'eng' && sparse.OCR_MAX_FILE_BYTES === 1048576,
+  JSON.stringify({ a: sparse.OCR_ENABLED, b: sparse.OCR_LANGUAGE, c: sparse.OCR_MAX_FILE_BYTES }));
+check('OCR_MAX_FILE_BYTES falls back on garbage', foldSettings([{ key: 'OCR_MAX_FILE_BYTES', value: 'abc' }]).OCR_MAX_FILE_BYTES === 1048576);
 
 if (failures) {
   console.error(failures + ' CHECK(S) FAILED');

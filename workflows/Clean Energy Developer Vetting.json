@@ -11,38 +11,37 @@
           ]
         }
       },
-      "id": "53258b86-1eda-40d2-b930-93ca4e7164d2",
+      "id": "ee66ae9d-e334-416a-b4d7-e57a067d0359",
       "name": "Every 5 Minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        -96,
-        -32
+        -4688,
+        48
       ]
     },
     {
       "parameters": {},
-      "id": "7feee66d-ae1f-42bf-9b3a-2ef4787cb3a8",
+      "id": "47cdc787-2bbc-41d8-9e14-7417253e88ac",
       "name": "When clicking ‘Execute workflow’",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -96,
-        160
+        -4688,
+        240
       ]
     },
     {
       "parameters": {
-        "jsCode": "// Phase 5 centralized settings. Reads the Settings tab (key/value/notes)\n// via Read Settings and folds it into the same flat object the old\n// literal returned. Select Unprocessed and Build Applicant Email read\n// $('Config') unchanged. Reference logic: scripts/settings.js.\nconst rows = $('Read Settings').all().map((i) => i.json);\nfunction pick(row, names) {\n  for (const n of names) {\n    const v = row[n];\n    if (v !== undefined && v !== null && String(v).trim() !== '') return v;\n  }\n  return undefined;\n}\nconst map = {};\nfor (const row of rows) {\n  const k = pick(row, ['key', 'Key', 'KEY', 'setting', 'Setting', 'name', 'Name']);\n  if (k === undefined) continue;\n  const v = pick(row, ['value', 'Value', 'VALUE']);\n  map[String(k).trim().toUpperCase()] = v === undefined ? '' : v;\n}\nfunction toBool(v) { return v === true || v === 1 || String(v ?? '').trim().toUpperCase() === 'TRUE'; }\nfunction toNum(v, fb) { const s = String(v ?? '').trim(); if (!s) return fb; const n = Number(s); return Number.isFinite(n) ? n : fb; }\nfunction reviewers(v, fb) {\n  const list = (Array.isArray(v) ? v : String(v ?? '').split(',')).map((s) => String(s || '').trim()).filter(Boolean);\n  return list.length ? list : fb.slice();\n}\nconst settings = { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, RISK_CONFIDENCE_HIGH_FLOOR: 0.75, RISK_CAPACITY_MISMATCH_MEDIUM_PCT: 20, RISK_CAPACITY_MISMATCH_HIGH_PCT: 50, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg', TEST_MODE: false, TEST_APPLICATION_ID: '9f58adc9-79fb-4903-b189-381a9492a7e6', REVIEWER_EMAILS: ['bigsmartt@protonmail.com', 'ayodelevectar@gmail.com'], APPLICANT_EMAIL_CC_REVIEWERS: true, NOTIFICATIONS_LIVE: true };\nif (map.MIN_CAPACITY_KW !== undefined) settings.MIN_CAPACITY_KW = toNum(map.MIN_CAPACITY_KW, settings.MIN_CAPACITY_KW);\nif (map.CONFIDENCE_REVIEW_THRESHOLD !== undefined) settings.CONFIDENCE_REVIEW_THRESHOLD = toNum(map.CONFIDENCE_REVIEW_THRESHOLD, settings.CONFIDENCE_REVIEW_THRESHOLD);\nif (map.RISK_CONFIDENCE_HIGH_FLOOR !== undefined) settings.RISK_CONFIDENCE_HIGH_FLOOR = toNum(map.RISK_CONFIDENCE_HIGH_FLOOR, settings.RISK_CONFIDENCE_HIGH_FLOOR);\nif (map.RISK_CAPACITY_MISMATCH_MEDIUM_PCT !== undefined) settings.RISK_CAPACITY_MISMATCH_MEDIUM_PCT = toNum(map.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, settings.RISK_CAPACITY_MISMATCH_MEDIUM_PCT);\nif (map.RISK_CAPACITY_MISMATCH_HIGH_PCT !== undefined) settings.RISK_CAPACITY_MISMATCH_HIGH_PCT = toNum(map.RISK_CAPACITY_MISMATCH_HIGH_PCT, settings.RISK_CAPACITY_MISMATCH_HIGH_PCT);\nif (map.SHEET_ID !== undefined) settings.SHEET_ID = String(map.SHEET_ID).trim();\nif (map.TEST_APPLICATION_ID !== undefined) settings.TEST_APPLICATION_ID = String(map.TEST_APPLICATION_ID).trim();\nif (map.TEST_MODE !== undefined) settings.TEST_MODE = toBool(map.TEST_MODE);\nif (map.APPLICANT_EMAIL_CC_REVIEWERS !== undefined) settings.APPLICANT_EMAIL_CC_REVIEWERS = toBool(map.APPLICANT_EMAIL_CC_REVIEWERS);\nif (map.NOTIFICATIONS_LIVE !== undefined) settings.NOTIFICATIONS_LIVE = toBool(map.NOTIFICATIONS_LIVE);\nif (map.REVIEWER_EMAILS !== undefined) settings.REVIEWER_EMAILS = reviewers(map.REVIEWER_EMAILS, settings.REVIEWER_EMAILS);\nreturn [{ json: settings }];",
-        "notes": "Sheet-backed since Phase 5: folds the Settings tab via Read Settings. Change thresholds in the sheet, not here."
+        "jsCode": "// Phase 5 centralized settings, extended in Phase 6 with OCR keys. Reads the Settings tab (key/value/notes)\n// via Read Settings and folds it into the same flat object the old\n// literal returned. Select Unprocessed and Build Applicant Email read\n// $('Config') unchanged. Reference logic: scripts/settings.js.\nconst rows = $('Read Settings').all().map((i) => i.json);\nfunction pick(row, names) {\n  for (const n of names) {\n    const v = row[n];\n    if (v !== undefined && v !== null && String(v).trim() !== '') return v;\n  }\n  return undefined;\n}\nconst map = {};\nfor (const row of rows) {\n  const k = pick(row, ['key', 'Key', 'KEY', 'setting', 'Setting', 'name', 'Name']);\n  if (k === undefined) continue;\n  const v = pick(row, ['value', 'Value', 'VALUE']);\n  map[String(k).trim().toUpperCase()] = v === undefined ? '' : v;\n}\nfunction toBool(v) { return v === true || v === 1 || String(v ?? '').trim().toUpperCase() === 'TRUE'; }\nfunction toNum(v, fb) { const s = String(v ?? '').trim(); if (!s) return fb; const n = Number(s); return Number.isFinite(n) ? n : fb; }\nfunction reviewers(v, fb) {\n  const list = (Array.isArray(v) ? v : String(v ?? '').split(',')).map((s) => String(s || '').trim()).filter(Boolean);\n  return list.length ? list : fb.slice();\n}\nconst settings = { MIN_CAPACITY_KW: 5, CONFIDENCE_REVIEW_THRESHOLD: 0.6, RISK_CONFIDENCE_HIGH_FLOOR: 0.75, RISK_CAPACITY_MISMATCH_MEDIUM_PCT: 20, RISK_CAPACITY_MISMATCH_HIGH_PCT: 50, SHEET_ID: '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg', TEST_MODE: false, TEST_APPLICATION_ID: '9f58adc9-79fb-4903-b189-381a9492a7e6', REVIEWER_EMAILS: ['bigsmartt@protonmail.com', 'ayodelevectar@gmail.com'], APPLICANT_EMAIL_CC_REVIEWERS: true, NOTIFICATIONS_LIVE: true, OCR_ENABLED: false, OCR_LANGUAGE: 'eng', OCR_MAX_FILE_BYTES: 1048576 };\nif (map.MIN_CAPACITY_KW !== undefined) settings.MIN_CAPACITY_KW = toNum(map.MIN_CAPACITY_KW, settings.MIN_CAPACITY_KW);\nif (map.CONFIDENCE_REVIEW_THRESHOLD !== undefined) settings.CONFIDENCE_REVIEW_THRESHOLD = toNum(map.CONFIDENCE_REVIEW_THRESHOLD, settings.CONFIDENCE_REVIEW_THRESHOLD);\nif (map.RISK_CONFIDENCE_HIGH_FLOOR !== undefined) settings.RISK_CONFIDENCE_HIGH_FLOOR = toNum(map.RISK_CONFIDENCE_HIGH_FLOOR, settings.RISK_CONFIDENCE_HIGH_FLOOR);\nif (map.RISK_CAPACITY_MISMATCH_MEDIUM_PCT !== undefined) settings.RISK_CAPACITY_MISMATCH_MEDIUM_PCT = toNum(map.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, settings.RISK_CAPACITY_MISMATCH_MEDIUM_PCT);\nif (map.RISK_CAPACITY_MISMATCH_HIGH_PCT !== undefined) settings.RISK_CAPACITY_MISMATCH_HIGH_PCT = toNum(map.RISK_CAPACITY_MISMATCH_HIGH_PCT, settings.RISK_CAPACITY_MISMATCH_HIGH_PCT);\nif (map.SHEET_ID !== undefined) settings.SHEET_ID = String(map.SHEET_ID).trim();\nif (map.TEST_APPLICATION_ID !== undefined) settings.TEST_APPLICATION_ID = String(map.TEST_APPLICATION_ID).trim();\nif (map.TEST_MODE !== undefined) settings.TEST_MODE = toBool(map.TEST_MODE);\nif (map.APPLICANT_EMAIL_CC_REVIEWERS !== undefined) settings.APPLICANT_EMAIL_CC_REVIEWERS = toBool(map.APPLICANT_EMAIL_CC_REVIEWERS);\nif (map.NOTIFICATIONS_LIVE !== undefined) settings.NOTIFICATIONS_LIVE = toBool(map.NOTIFICATIONS_LIVE);\nif (map.OCR_ENABLED !== undefined) settings.OCR_ENABLED = toBool(map.OCR_ENABLED);\nif (map.OCR_LANGUAGE !== undefined) settings.OCR_LANGUAGE = String(map.OCR_LANGUAGE).trim();\nif (map.OCR_MAX_FILE_BYTES !== undefined) settings.OCR_MAX_FILE_BYTES = toNum(map.OCR_MAX_FILE_BYTES, settings.OCR_MAX_FILE_BYTES);\nif (map.REVIEWER_EMAILS !== undefined) settings.REVIEWER_EMAILS = reviewers(map.REVIEWER_EMAILS, settings.REVIEWER_EMAILS);\nreturn [{ json: settings }];"
       },
-      "id": "5d56748f-a38f-469e-b7c9-522602a413a2",
+      "id": "8e0a9422-f4bf-4cb0-8c4b-28659f727144",
       "name": "Config",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        128,
-        64
+        -4240,
+        144
       ],
       "notes": "MIN_CAPACITY_KW is the Stage 3 eligibility threshold. Change it here only."
     },
@@ -60,13 +59,13 @@
         },
         "options": {}
       },
-      "id": "9a27df87-4b83-4355-851a-c47d57df9f0c",
+      "id": "22fad0c2-8ee3-47d5-9f45-0c24c3a53935",
       "name": "Read Applications",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        416,
-        96
+        -4016,
+        48
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -82,39 +81,39 @@
       "parameters": {
         "jsCode": "const cfg = $('Config').first().json; const rows = $input.all(); function isSample(v) { return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE'; } const riskCfg = { RISK_CONFIDENCE_HIGH_FLOOR: cfg.RISK_CONFIDENCE_HIGH_FLOOR, RISK_CAPACITY_MISMATCH_MEDIUM_PCT: cfg.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, RISK_CAPACITY_MISMATCH_HIGH_PCT: cfg.RISK_CAPACITY_MISMATCH_HIGH_PCT }; const testMode = cfg.TEST_MODE === true || String(cfg.TEST_MODE || '').trim().toUpperCase() === 'TRUE'; if (testMode) { const wanted = String(cfg.TEST_APPLICATION_ID || '').trim(); const found = rows.filter((item) => String(item.json.application_id || '').trim() === wanted); console.log('Select Unprocessed TEST_MODE: ' + found.length + ' row(s) for ' + wanted); return found.map((item) => ({ json: { ...item.json, status: '', MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD, ...riskCfg } })); } const pending = rows.filter((item) => { const j = item.json; if (isSample(j.is_sample)) return false; if (!String(j.application_id ?? '').trim()) return false; return String(j.status ?? '').trim() === ''; }); console.log('Select Unprocessed: ' + pending.length + ' of ' + rows.length + ' rows have blank status and are not samples'); return pending.map((item) => ({ json: { ...item.json, MIN_CAPACITY_KW: cfg.MIN_CAPACITY_KW, CONFIDENCE_REVIEW_THRESHOLD: cfg.CONFIDENCE_REVIEW_THRESHOLD, ...riskCfg } }));"
       },
-      "id": "3d0324b2-62c5-4533-955f-0eae6bcfea17",
+      "id": "ee35cb68-4918-4734-aaed-74277785c7b0",
       "name": "Select Unprocessed",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        640,
-        96
+        -3792,
+        48
       ]
     },
     {
       "parameters": {
         "options": {}
       },
-      "id": "826c4fb9-5a89-4cd8-8c12-32af115132b0",
+      "id": "b77a1cf3-60b8-4041-b666-cda4ad65e61a",
       "name": "Loop Over Rows",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        880,
-        -32
+        -3568,
+        48
       ]
     },
     {
       "parameters": {
         "jsCode": "function toFetchable(url) {\n  let m = String(url).match(/docs\\.google\\.com\\/document\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://docs.google.com/document/d/' + m[1] + '/export?format=txt';\n  m = String(url).match(/drive\\.google\\.com\\/file\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';\n  m = String(url).match(/drive\\.usercontent\\.google\\.com\\/download\\?id=([a-zA-Z0-9_-]+)/);\n  if (m) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';\n  m = String(url).match(/[?&]id=([a-zA-Z0-9_-]+)/);\n  if (m && /drive\\.google/.test(url)) return 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download';\n  return url;\n}\nconst item = $input.first().json;\nconst urls = String(item.doc_urls || '').split(',').map((s) => s.trim()).filter(Boolean);\nif (!urls.length) {\n  return [{ json: { ...item, originalUrl: '', fetchUrl: '', skipDownload: true, docOk: false, docNote: 'no doc_urls provided' } }];\n}\nreturn urls.map((originalUrl) => {\n  const fetchUrl = toFetchable(originalUrl);\n  const skipDownload = !/^https?:\\/\\//i.test(fetchUrl);\n  return {\n    json: {\n      ...item,\n      originalUrl,\n      fetchUrl,\n      skipDownload,\n      docOk: false,\n      docNote: skipDownload ? 'not an http(s) URL' : ''\n    }\n  };\n});"
       },
-      "id": "84c7d5ae-85e2-4e6a-ad83-4d7338cec947",
+      "id": "ad8c1714-1052-45e6-b69d-0cec56dbaf57",
       "name": "Split Doc URLs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1104,
-        -112
+        -3344,
+        -32
       ]
     },
     {
@@ -136,13 +135,13 @@
           "timeout": 20000
         }
       },
-      "id": "e37187d3-1447-4922-95f8-b5f1f783e158",
+      "id": "19dee449-d86b-4d60-8e26-a12742ac81c4",
       "name": "Download File",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1328,
-        -112
+        -3120,
+        -32
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -156,13 +155,13 @@
         "operation": "pdf",
         "options": {}
       },
-      "id": "bb91141c-650e-4a2b-bccc-23a1dd01f375",
+      "id": "c7999c04-108f-43d9-aef7-edde5e51b290",
       "name": "Extract PDF Text",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1,
       "position": [
-        2000,
-        -176
+        -2448,
+        -96
       ],
       "alwaysOutputData": true,
       "continueOnFail": true,
@@ -170,15 +169,15 @@
     },
     {
       "parameters": {
-        "jsCode": "const packed = $input.first().json;\nconst docs = Array.isArray(packed.docs) ? packed.docs : [packed];\nconst base = docs[0] || packed;\nconst expected = String(base.doc_urls || '').split(',').map((s) => s.trim()).filter(Boolean);\nconst texts = [];\nconst notes = [];\nconst seen = new Set();\nfor (const j of docs) {\n  const url = j.originalUrl || '';\n  if (url) seen.add(url);\n  const t = String(j.docText || '').trim();\n  if (j.docOk && t.length >= 50) texts.push('SOURCE: ' + (url || 'document') + '\\n' + t);\n  else if (url) notes.push(url + ': ' + (j.docNote || 'unreadable'));\n}\nfor (const url of expected) {\n  if (!seen.has(url)) notes.push(url + ': missing from fetch path (no item reached Aggregate)');\n}\nconst app = { ...base };\ndelete app.docText;\ndelete app.docOk;\ndelete app.docNote;\ndelete app.fetchUrl;\ndelete app.originalUrl;\ndelete app.skipDownload;\ndelete app.isPdf;\ndelete app.docs;\nconsole.log('Fetch Documents: ' + texts.length + '/' + expected.length + ' readable for ' + app.developer_name);\nreturn [{ json: { ...app, documentText: texts.join('\\n\\n---\\n\\n'), fetchNotes: notes, fetchFailed: texts.length === 0 } }];"
+        "jsCode": "const packed = $input.first().json;\nconst docs = Array.isArray(packed.docs) ? packed.docs : [packed];\nconst base = docs[0] || packed;\nconst expected = String(base.doc_urls || '').split(',').map((s) => s.trim()).filter(Boolean);\nconst texts = [];\nconst notes = [];\nconst seen = new Set();\nlet ocrCount = 0;\nlet readableCount = 0;\nfor (const j of docs) {\n  const url = j.originalUrl || '';\n  if (url) seen.add(url);\n  const t = String(j.docText || '').trim();\n  if (j.docOk && t.length >= 50) { texts.push('SOURCE: ' + (url || 'document') + '\\n' + t); readableCount += 1; if (j.docSource === 'ocr') ocrCount += 1; }\n  else if (url) notes.push(url + ': ' + (j.docNote || 'unreadable'));\n}\nfor (const url of expected) {\n  if (!seen.has(url)) notes.push(url + ': missing from fetch path (no item reached Aggregate)');\n}\nconst app = { ...base };\ndelete app.docText;\ndelete app.docOk;\ndelete app.docNote;\ndelete app.fetchUrl;\ndelete app.originalUrl;\ndelete app.skipDownload;\ndelete app.isPdf;\ndelete app.docs;\ndelete app.docSource;\ndelete app.ocrEligible;\nconsole.log('Fetch Documents: ' + texts.length + '/' + expected.length + ' readable for ' + app.developer_name);\nreturn [{ json: { ...app, documentText: texts.join('\\n\\n---\\n\\n'), fetchNotes: notes, fetchFailed: texts.length === 0, readable_doc_count: readableCount, ocr_doc_count: ocrCount } }];"
       },
-      "id": "ed7544e2-be4d-4bbb-9b13-d66734cbfc1b",
+      "id": "24a3a0fb-847f-4701-b372-941f2ecf22f9",
       "name": "Fetch Documents",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2896,
-        -112
+        -656,
+        -32
       ]
     },
     {
@@ -205,26 +204,26 @@
         },
         "options": {}
       },
-      "id": "efa67aad-04d0-475c-8693-454435995aee",
+      "id": "a98e0032-971f-4650-adae-c96651eb6eb7",
       "name": "Fetch Failed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3120,
-        -112
+        -432,
+        -32
       ]
     },
     {
       "parameters": {
         "jsCode": "const item = $input.first().json;\nconst note = Array.isArray(item.fetchNotes) ? item.fetchNotes.join('; ') : 'documents unreachable';\nreturn [{ json: {\n  ...item,\n  extracted_capacity_kw: 'UNREADABLE',\n  extracted_certifications: 'UNREADABLE',\n  extracted_licensing_status: 'UNREADABLE',\n  extraction_confidence: 0,\n  parseNote: note\n} }];"
       },
-      "id": "8bf8bb03-a011-485b-b619-f5e1b960c3bf",
+      "id": "604aa060-c95a-4472-971a-b1c910b4ffcf",
       "name": "Unreadable Fallback",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3696,
-        -208
+        144,
+        -128
       ]
     },
     {
@@ -247,13 +246,13 @@
         },
         "options": {}
       },
-      "id": "6064e7df-5c3a-4b43-9093-c68c70d25d57",
+      "id": "2a214d17-0286-4660-858e-4ce6c8c430b2",
       "name": "Extract Document Fields",
       "type": "@n8n/n8n-nodes-langchain.anthropic",
       "typeVersion": 1,
       "position": [
-        3344,
-        -16
+        -208,
+        64
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -269,26 +268,26 @@
       "parameters": {
         "jsCode": "function extractAiText(ai) {\n  if (ai == null) return '';\n  if (typeof ai === 'string') return ai;\n  if (typeof ai.text === 'string' && ai.text.trim()) return ai.text;\n  if (typeof ai.output === 'string' && ai.output.trim()) return ai.output;\n  if (typeof ai.content === 'string' && ai.content.trim()) return ai.content;\n  if (Array.isArray(ai.content)) {\n    return ai.content.map((p) => {\n      if (typeof p === 'string') return p;\n      return p.text || p.content || '';\n    }).join('\\n');\n  }\n  if (ai.message) return extractAiText(ai.message);\n  if (ai.response) return extractAiText(ai.response);\n  if (Array.isArray(ai.messages) && ai.messages.length) return extractAiText(ai.messages[ai.messages.length - 1]);\n  return '';\n}\nconst prev = $('Fetch Documents').first().json;\nconst ai = $input.first().json;\nlet parsed = {};\nif (ai && (ai.capacity_kw != null || ai.licensing_status != null || ai.certifications != null)) {\n  parsed = ai;\n} else {\n  let raw = extractAiText(ai);\n  raw = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\n  try {\n    const start = raw.indexOf('{');\n    const end = raw.lastIndexOf('}');\n    parsed = JSON.parse(start >= 0 ? raw.slice(start, end + 1) : raw);\n  } catch (err) {\n    parsed = {};\n  }\n}\nfunction clamp(n) {\n  const x = Number(n);\n  if (!Number.isFinite(x)) return 0;\n  return Math.min(1, Math.max(0, x));\n}\nfunction fieldOrUnreadable(value) {\n  if (value == null || value === '') return 'UNREADABLE';\n  if (Array.isArray(value)) return value.length ? value.join(', ') : 'UNREADABLE';\n  return value;\n}\nconst capacity = fieldOrUnreadable(parsed.capacity_kw);\nconst certs = fieldOrUnreadable(parsed.certifications);\nconst license = fieldOrUnreadable(parsed.licensing_status);\nconst c1 = parsed.capacity_kw == null || parsed.capacity_kw === 'UNREADABLE' ? 0 : clamp(parsed.capacity_confidence);\nconst c2 = parsed.certifications == null || parsed.certifications === 'UNREADABLE' ? 0 : clamp(parsed.certifications_confidence);\nconst c3 = parsed.licensing_status == null || parsed.licensing_status === 'UNREADABLE' ? 0 : clamp(parsed.licensing_confidence);\nconst extraction_confidence = Math.min(c1, c2, c3);\nconst parseOk = parsed.capacity_kw != null || parsed.licensing_status != null || parsed.certifications != null;\nreturn [{ json: {\n  ...prev,\n  extracted_capacity_kw: capacity,\n  extracted_certifications: certs,\n  extracted_licensing_status: license,\n  extraction_confidence,\n  parseNote: parseOk ? '' : 'AI output was not valid JSON'\n} }];"
       },
-      "id": "2acd9fb2-452f-44bb-a8ce-156243624d14",
+      "id": "307bef0a-e80f-4620-b080-78d5452036fd",
       "name": "Parse Extraction",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3696,
-        -16
+        144,
+        64
       ]
     },
     {
       "parameters": {
         "jsCode": "function toNumberOrNull(value) {\n  if (value == null || value === '') return null;\n  if (typeof value === 'number' && Number.isFinite(value)) return value;\n  const s = String(value).replace(/,/g, '').replace(/\\s*kW\\s*$/i, '').trim();\n  if (!s || /^unreadable$/i.test(s)) return null;\n  const n = Number(s);\n  return Number.isFinite(n) ? n : null;\n}\nfunction isUnreadable(value) {\n  return String(value ?? '').trim().toUpperCase() === 'UNREADABLE';\n}\nfunction clampConfidence(value) {\n  const n = Number(value);\n  if (!Number.isFinite(n)) return 0;\n  if (n < 0) return 0;\n  if (n > 1) return 1;\n  return n;\n}\nconst item = $input.first().json;\nconst minKw = Number(item.MIN_CAPACITY_KW);\nconst reviewBelow = Number(item.CONFIDENCE_REVIEW_THRESHOLD);\nconst capacityRaw = item.extracted_capacity_kw;\nconst certsRaw = item.extracted_certifications;\nconst licenseRaw = String(item.extracted_licensing_status || '').trim().toLowerCase();\nconst confidence = clampConfidence(item.extraction_confidence);\nconst failReasons = [];\nconst reviewReasons = [];\nconst anyUnreadable = isUnreadable(capacityRaw) || isUnreadable(certsRaw) || isUnreadable(item.extracted_licensing_status);\nif (anyUnreadable) reviewReasons.push('one or more extracted fields are UNREADABLE');\nconst capacity = toNumberOrNull(capacityRaw);\nif (!isUnreadable(capacityRaw) && capacity == null) reviewReasons.push('extracted_capacity_kw is not a number');\nelse if (capacity != null && capacity < minKw) failReasons.push('capacity ' + capacity + 'kW below ' + minKw + 'kW minimum');\nif (licenseRaw === 'unlicensed') failReasons.push('licensing_status is unlicensed');\nelse if (licenseRaw === 'unclear' || licenseRaw === '') reviewReasons.push('licensing_status is unclear');\nelse if (licenseRaw !== 'licensed' && !isUnreadable(item.extracted_licensing_status)) reviewReasons.push('licensing_status \\'' + licenseRaw + '\\' is not a known value');\nif (confidence < reviewBelow) reviewReasons.push('extraction_confidence ' + confidence + ' below ' + reviewBelow + ' threshold');\nif (item.parseNote) reviewReasons.push(String(item.parseNote));\nlet eligibility_result;\nlet eligibility_reason;\nif (failReasons.length) {\n  eligibility_result = 'Fail';\n  eligibility_reason = failReasons.concat(reviewReasons).join('; ');\n} else if (reviewReasons.length) {\n  eligibility_result = 'Needs Review';\n  eligibility_reason = reviewReasons.join('; ');\n} else {\n  eligibility_result = 'Pass';\n  eligibility_reason = 'capacity ' + capacity + 'kW meets ' + minKw + 'kW minimum, licensed, confidence ' + confidence + ' at or above ' + reviewBelow;\n}\nreturn [{ json: { ...item, eligibility_result, eligibility_reason, status: 'Pending Review' } }];"
       },
-      "id": "6f09ee07-d866-4a8f-978a-a88b6b528986",
+      "id": "58d45d88-4566-4f2c-8432-90d71fb01725",
       "name": "Eligibility Filter",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3920,
-        -112
+        368,
+        -32
       ]
     },
     {
@@ -420,13 +419,13 @@
           "cellFormat": "USER_ENTERED"
         }
       },
-      "id": "84b79b33-9fb1-46ee-9188-db34cbeb99c0",
+      "id": "5f9bd590-793d-4d4a-8de7-84a72968893c",
       "name": "Update Application Row",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        4432,
-        96
+        816,
+        -32
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -441,15 +440,15 @@
     },
     {
       "parameters": {
-        "jsCode": "function stripHtml(s) {\n  return String(s || '').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n}\nlet splitItems = [];\ntry { splitItems = $('Split Doc URLs').all(); } catch (e) { splitItems = []; }\nconst splitByUrl = {};\nfor (const s of splitItems) {\n  const j = (s && s.json) || {};\n  if (j.originalUrl && !splitByUrl[j.originalUrl]) splitByUrl[j.originalUrl] = j;\n}\nconst items = $input.all();\nconst claimed = new Set();\nfor (const it of items) {\n  const u = (it.json && it.json.originalUrl) || '';\n  if (u) claimed.add(u);\n}\nconst unclaimed = splitItems.map((s) => (s.json && s.json.originalUrl) || '').filter((u) => u && !claimed.has(u));\nlet fallbackIdx = 0;\nconst results = [];\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const json = item.json || {};\n  let split = (json.originalUrl && splitByUrl[json.originalUrl]) || null;\n  if (!split && unclaimed.length) {\n    const url = unclaimed.length === 1 ? unclaimed[0] : unclaimed[fallbackIdx++ % unclaimed.length];\n    split = splitByUrl[url] || {};\n  }\n  if (!split) {\n    try { split = $('Split Doc URLs').item.json || {}; } catch (e) { split = {}; }\n  }\n  const originalUrl = json.originalUrl || split.originalUrl || '';\n  let text = '';\n  let note = '';\n  if (json.error || json.downloadError) {\n    const e = json.downloadError || json.error;\n    note = String((e && e.message) || e);\n  }\n  const extracted = json.text ?? json.extractedText;\n  if (typeof extracted === 'string') text = extracted.replace(/\\s+/g, ' ').trim();\n  if (text.length < 50 && item.binary) {\n    const keys = Object.keys(item.binary);\n    for (const key of keys) {\n      try {\n        const buf = await this.helpers.getBinaryDataBuffer(i, key);\n        const raw = buf.toString('utf8');\n        if (raw.startsWith('%PDF')) {\n          note = note || 'PDF bytes with no extracted text layer';\n          continue;\n        }\n        const stripped = stripHtml(raw);\n        if (/accounts\\.google|virus scan|confirm the file is safe|download anyway/i.test(stripped)) {\n          note = 'Drive download returned HTML interstitial, not file bytes';\n          text = '';\n          break;\n        }\n        if (stripped.length > text.length) text = stripped;\n      } catch (err) {\n        note = note || String(err.message || err);\n      }\n    }\n  }\n  if (text.length < 50 && typeof json.body === 'string') {\n    const stripped = stripHtml(json.body);\n    if (stripped.length > text.length) text = stripped;\n  }\n  if (text.length < 50 && json._byteLength != null && !item.binary) {\n    note = note || ('binary payload missing at Normalize (Detect saw ' + json._byteLength + ' bytes)');\n  }\n  const ok = text.length >= 50;\n  results.push({ json: { ...split, ...json, originalUrl, docText: ok ? text.slice(0, 12000) : '', docOk: ok, docNote: ok ? '' : (note || (text ? 'text under 50 characters' : 'empty body')), contentType: json.contentType || '', isPdf: !!json.isPdf }, pairedItem: { item: i } });\n}\nreturn results;"
+        "jsCode": "function stripHtml(s) {\n  return String(s || '').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n}\nlet splitItems = [];\ntry { splitItems = $('Split Doc URLs').all(); } catch (e) { splitItems = []; }\nconst splitByUrl = {};\nfor (const s of splitItems) {\n  const j = (s && s.json) || {};\n  if (j.originalUrl && !splitByUrl[j.originalUrl]) splitByUrl[j.originalUrl] = j;\n}\nconst items = $input.all();\nconst claimed = new Set();\nfor (const it of items) {\n  const u = (it.json && it.json.originalUrl) || '';\n  if (u) claimed.add(u);\n}\nconst unclaimed = splitItems.map((s) => (s.json && s.json.originalUrl) || '').filter((u) => u && !claimed.has(u));\nlet fallbackIdx = 0;\nconst results = [];\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const json = item.json || {};\n  let split = (json.originalUrl && splitByUrl[json.originalUrl]) || null;\n  if (!split && unclaimed.length) {\n    const url = unclaimed.length === 1 ? unclaimed[0] : unclaimed[fallbackIdx++ % unclaimed.length];\n    split = splitByUrl[url] || {};\n  }\n  if (!split) {\n    try { split = $('Split Doc URLs').item.json || {}; } catch (e) { split = {}; }\n  }\n  const originalUrl = json.originalUrl || split.originalUrl || '';\n  let text = '';\n  let note = '';\n  if (json.error || json.downloadError) {\n    const e = json.downloadError || json.error;\n    note = String((e && e.message) || e);\n  }\n  const extracted = json.text ?? json.extractedText;\n  if (typeof extracted === 'string') text = extracted.replace(/\\s+/g, ' ').trim();\n  if (text.length < 50 && item.binary) {\n    const keys = Object.keys(item.binary);\n    for (const key of keys) {\n      try {\n        const buf = await this.helpers.getBinaryDataBuffer(i, key);\n        const raw = buf.toString('utf8');\n        if (raw.startsWith('%PDF')) {\n          note = note || 'PDF bytes with no extracted text layer';\n          continue;\n        }\n        const stripped = stripHtml(raw);\n        if (/accounts\\.google|virus scan|confirm the file is safe|download anyway/i.test(stripped)) {\n          note = 'Drive download returned HTML interstitial, not file bytes';\n          text = '';\n          break;\n        }\n        if (stripped.length > text.length) text = stripped;\n      } catch (err) {\n        note = note || String(err.message || err);\n      }\n    }\n  }\n  if (text.length < 50 && typeof json.body === 'string') {\n    const stripped = stripHtml(json.body);\n    if (stripped.length > text.length) text = stripped;\n  }\n  if (text.length < 50 && json._byteLength != null && !item.binary) {\n    note = note || ('binary payload missing at Normalize (Detect saw ' + json._byteLength + ' bytes)');\n  }\n  const ok = text.length >= 50;\n  const failedNote = ok ? '' : (note || (text ? 'text under 50 characters' : 'empty body'));\n  let cfgMax = 1048576;\n  try { const m = Number($('Config').first().json.OCR_MAX_FILE_BYTES); cfgMax = Number.isFinite(m) ? m : 1048576; } catch (e) { cfgMax = 1048576; }\n  const worthy = ['text under 50 characters', 'PDF bytes with no extracted text layer', 'empty body'];\n  const size = Number(json._byteLength);\n  const ocrEligible = !ok && json.isPdf === true && Number.isFinite(size) && size > 0 && size <= cfgMax && worthy.some((n) => String(failedNote).includes(n));\n  const out = { json: { ...split, ...json, originalUrl, docText: ok ? text.slice(0, 12000) : '', docOk: ok, docNote: failedNote, docSource: 'text-layer', ocrEligible, contentType: json.contentType || '', isPdf: !!json.isPdf }, pairedItem: { item: i } };\n  if (ocrEligible && item.binary) out.binary = item.binary;\n  results.push(out);\n}\nreturn results;"
       },
-      "id": "39179800-6a6c-4b59-bb59-2689b4ecdcd6",
+      "id": "6f5fd47d-7cd3-4be7-af50-c9bbebbc5119",
       "name": "Normalize Doc Text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2448,
-        -112
+        -2000,
+        -32
       ]
     },
     {
@@ -458,26 +457,26 @@
         "destinationFieldName": "docs",
         "options": {}
       },
-      "id": "c82e9832-0c9a-494b-9d06-d8d62c6306c1",
+      "id": "e8ccb2df-c673-4281-81b0-9f4f65a86200",
       "name": "Aggregate Docs",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        2672,
-        -112
+        -880,
+        -32
       ]
     },
     {
       "parameters": {
         "jsCode": "const items = $input.all();\nlet splitItems = [];\ntry { splitItems = $('Split Doc URLs').all(); } catch (e) { splitItems = []; }\nconst results = [];\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const splitJson = (splitItems[i] && splitItems[i].json) || {};\n  const json = { ...splitJson, ...item.json };\n  try {\n    const headers = json.headers || {};\n    const ct = String(headers['content-type'] || headers['Content-Type'] || json.contentType || '').toLowerCase();\n    let mime = '';\n    let magic = '';\n    const src = item.binary || {};\n    const keys = Object.keys(src);\n    json._binaryKeys = keys;\n    const prop = keys.includes('data') ? 'data' : keys[0];\n    const binary = { ...src };\n    if (prop && !binary.data) binary.data = src[prop];\n    if (binary.data) mime = String(binary.data.mimeType || '').toLowerCase();\n    if (prop) {\n      try {\n        const buf = await this.helpers.getBinaryDataBuffer(i, prop);\n        magic = buf.slice(0, 5).toString('utf8');\n        json._byteLength = buf.length;\n      } catch (err) {\n        json._binaryError = String(err.message || err);\n      }\n    }\n    const rawErr = json.error || json._binaryError || (json.statusCode >= 400 ? 'HTTP ' + json.statusCode : '');\n    if (rawErr) json.downloadError = String((rawErr && rawErr.message) || rawErr);\n    json.contentType = ct;\n    json.binaryMime = mime;\n    const urlForDriveCheck = String(json.fetchUrl || json.originalUrl || '');\n    const driveFile = /drive\\.(google|usercontent)\\.com/.test(urlForDriveCheck) && !/\\/document\\/d\\//.test(urlForDriveCheck);\n    json.isPdf = ct.includes('pdf') || mime.includes('pdf') || magic.startsWith('%PDF') || (driveFile && mime.includes('octet-stream'));\n    results.push({ json, binary: keys.length ? binary : item.binary, pairedItem: { item: i } });\n  } catch (err) {\n    json.docOk = false;\n    json.docNote = String(err.message || err);\n    json.isPdf = false;\n    results.push({ json, binary: item.binary, pairedItem: { item: i } });\n  }\n}\nreturn results;"
       },
-      "id": "6f012b4c-d9d7-4a5f-aa67-db06a60e2fba",
+      "id": "90b9953c-170c-475c-957c-26313150e60e",
       "name": "Detect Content Type",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1552,
-        -112
+        -2896,
+        -32
       ]
     },
     {
@@ -504,64 +503,64 @@
         },
         "options": {}
       },
-      "id": "a77a4c78-360f-4865-928b-fb5d77ac71c5",
+      "id": "bf6bf135-c8d8-4310-84c1-a92e63becc32",
       "name": "Is PDF?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1776,
-        -112
+        -2672,
+        -32
       ]
     },
     {
       "parameters": {
         "amount": 1
       },
-      "id": "65815ebd-f3fa-4b99-a245-03c51e76f672",
+      "id": "1a743f00-8d02-483e-b0e4-b415395dc7df",
       "name": "Wait",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        5104,
-        96
+        1488,
+        48
       ],
       "webhookId": "575129e3-5fe9-4126-8caa-1e332ef52d44"
     },
     {
       "parameters": {},
-      "id": "1d504409-511b-4e1d-85bc-89b7df086899",
+      "id": "f1b08da6-45ff-4328-9698-29be64ae358d",
       "name": "Merge Branches",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        2224,
-        -112
+        -2224,
+        -32
       ]
     },
     {
       "parameters": {
         "jsCode": "const item = $input.first().json; function toNumberOrNull(value) { if (value == null || value === '') return null; if (typeof value === 'number' && Number.isFinite(value)) return value; const s = String(value).replace(/,/g, '').replace(/\\s*kW\\s*$/i, '').trim(); if (!s || /^unreadable$/i.test(s)) return null; const n = Number(s); return Number.isFinite(n) ? n : null; } function isUnreadable(value) { return String(value ?? '').trim().toUpperCase() === 'UNREADABLE'; } function numOrDefault(value, fallback) { const n = Number(value); return Number.isFinite(n) ? n : fallback; } function formatPct(n) { return String(Math.round(n * 10) / 10); } function clampConf(v) { const n = Number(v); if (!Number.isFinite(n)) return 0; if (n < 0) return 0; if (n > 1) return 1; return n; } const lowFloor = numOrDefault(item.CONFIDENCE_REVIEW_THRESHOLD, 0.6); const highFloor = numOrDefault(item.RISK_CONFIDENCE_HIGH_FLOOR, 0.75); const medPct = numOrDefault(item.RISK_CAPACITY_MISMATCH_MEDIUM_PCT, 20); const highPct = numOrDefault(item.RISK_CAPACITY_MISMATCH_HIGH_PCT, 50); const confidence = clampConf(item.extraction_confidence); const eligibility = String(item.eligibility_result || ''); const anyUnreadable = isUnreadable(item.extracted_capacity_kw) || isUnreadable(item.extracted_certifications) || isUnreadable(item.extracted_licensing_status); const stated = toNumberOrNull(item.capacity_kw); const extracted = toNumberOrNull(item.extracted_capacity_kw); let mismatch = null; if (!isUnreadable(item.extracted_capacity_kw) && stated != null && stated !== 0 && extracted != null) { mismatch = Math.abs(stated - extracted) / Math.abs(stated) * 100; } const highSignals = []; const mediumSignals = []; if (eligibility === 'Needs Review') highSignals.push('eligibility_result is Needs Review'); if (anyUnreadable) highSignals.push('one or more extracted fields are UNREADABLE'); if (mismatch != null && mismatch > highPct) highSignals.push('capacity mismatch ' + formatPct(mismatch) + '% exceeds ' + highPct + '% high threshold (stated ' + stated + 'kW vs extracted ' + extracted + 'kW)'); if (eligibility === 'Fail') mediumSignals.push('eligibility_result is Fail'); if (confidence >= lowFloor && confidence < highFloor) mediumSignals.push('extraction_confidence ' + confidence + ' below ' + highFloor + ' comfort floor'); if (mismatch != null && mismatch >= medPct && mismatch <= highPct) mediumSignals.push('capacity mismatch ' + formatPct(mismatch) + '% within ' + medPct + '-' + highPct + '% watch band (stated ' + stated + 'kW vs extracted ' + extracted + 'kW)'); const signals = highSignals.concat(mediumSignals); let risk_level; if (highSignals.length) risk_level = 'High'; else if (mediumSignals.length) risk_level = 'Medium'; else risk_level = 'Low'; const risk_reason = signals.length ? signals.join('; ') : 'no risk signals, clean extraction and eligibility pass'; console.log('Risk Scoring: ' + risk_level + ' for ' + item.developer_name); return [{ json: { ...item, risk_level, risk_reason } }];"
       },
-      "id": "57598995-f46d-42e9-a0cb-011251a88367",
+      "id": "3bda938f-e129-4b5c-a9ca-134a6941f8d2",
       "name": "Risk Scoring",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4208,
-        96
+        592,
+        -32
       ]
     },
     {
       "parameters": {
-        "jsCode": "const src = $('Risk Scoring').first().json; function extractionDetail(it) { if (it.fetchFailed === true) return 'fetch failed, UNREADABLE'; const cap = String(it.extracted_capacity_kw ?? 'UNREADABLE'); const certs = String(it.extracted_certifications ?? 'UNREADABLE'); const lic = String(it.extracted_licensing_status ?? 'UNREADABLE'); const conf = Number(it.extraction_confidence); return 'extracted_capacity_kw ' + cap + ', extracted_certifications ' + certs + ', extracted_licensing_status ' + lic + ', extraction_confidence ' + (Number.isFinite(conf) ? conf : 0); } const ts = new Date().toISOString(); const base = { timestamp: ts, application_id: String(src.application_id || ''), developer_name: src.developer_name || '', notes: '' }; return [ { json: { ...base, stage: 'extraction', detail: extractionDetail(src), decision_source: 'AI' } }, { json: { ...base, stage: 'eligibility', detail: String(src.eligibility_reason || ''), decision_source: 'System' } }, { json: { ...base, stage: 'risk_scoring', detail: String(src.risk_reason || ''), decision_source: 'System' } } ]; "
+        "jsCode": "const src = $('Risk Scoring').first().json; function extractionDetail(it) { if (it.fetchFailed === true) return 'fetch failed, UNREADABLE'; const cap = String(it.extracted_capacity_kw ?? 'UNREADABLE'); const certs = String(it.extracted_certifications ?? 'UNREADABLE'); const lic = String(it.extracted_licensing_status ?? 'UNREADABLE'); const conf = Number(it.extraction_confidence); let detail = 'extracted_capacity_kw ' + cap + ', extracted_certifications ' + certs + ', extracted_licensing_status ' + lic + ', extraction_confidence ' + (Number.isFinite(conf) ? conf : 0); const ocr = Number(it.ocr_doc_count); const total = Number(it.readable_doc_count); if (Number.isFinite(ocr) && ocr > 0 && Number.isFinite(total) && total > 0) { detail += ' (OCR used for ' + ocr + ' of ' + total + ' docs)'; } return detail; } const ts = new Date().toISOString(); const base = { timestamp: ts, application_id: String(src.application_id || ''), developer_name: src.developer_name || '', notes: '' }; return [ { json: { ...base, stage: 'extraction', detail: extractionDetail(src), decision_source: 'AI' } }, { json: { ...base, stage: 'eligibility', detail: String(src.eligibility_reason || ''), decision_source: 'System' } }, { json: { ...base, stage: 'risk_scoring', detail: String(src.risk_reason || ''), decision_source: 'System' } } ]; "
       },
-      "id": "9b084dbd-c805-41f9-97d9-6dd956578d96",
+      "id": "3a8e740f-bf22-4f4f-ba50-70d2c046bf66",
       "name": "Build Audit Rows",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4656,
-        96
+        1040,
+        -32
       ]
     },
     {
@@ -660,13 +659,13 @@
           "cellFormat": "USER_ENTERED"
         }
       },
-      "id": "0d8aa216-2b26-474c-be90-9487072290fe",
+      "id": "9f15e591-7718-4e26-824e-329ebfb69b16",
       "name": "Append Audit Rows",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        4880,
-        96
+        1264,
+        -32
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -689,13 +688,13 @@
         },
         "options": {}
       },
-      "id": "35ca25f7-8392-4022-83a8-eb80318a3b74",
+      "id": "9475ab50-8719-4b80-aed1-ea9ad3c685ec",
       "name": "Read Applications for Approvals",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        416,
-        288
+        -4016,
+        384
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -708,13 +707,13 @@
       "parameters": {
         "jsCode": "const rows = $input.all();\nfunction isSample(v) { return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE'; }\nfunction isDecided(v) { const s = String(v ?? '').trim(); return s === 'Approved' || s === 'Rejected'; }\nconst decided = rows.filter((item) => {\n  const j = item.json;\n  if (isSample(j.is_sample)) return false;\n  if (!String(j.application_id ?? '').trim()) return false;\n  return isDecided(j.status);\n});\nconsole.log('Filter Approval Decisions: ' + decided.length + ' decided row(s)');\nreturn decided.map((item) => ({ json: item.json }));"
       },
-      "id": "42e93eff-3561-4856-a4b5-9a0005dc7f20",
+      "id": "59a6d6da-7cea-4e4b-981e-4853796cb805",
       "name": "Filter Approval Decisions",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        640,
-        288
+        -3792,
+        384
       ]
     },
     {
@@ -731,13 +730,13 @@
         },
         "options": {}
       },
-      "id": "4b075c72-c509-4a07-9307-62507d4bf8cd",
+      "id": "6cdbf41a-8710-4c2f-8ffc-3ad5177c7f05",
       "name": "Read Audit Log",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        864,
-        288
+        -3568,
+        384
       ],
       "executeOnce": true,
       "credentials": {
@@ -751,13 +750,13 @@
       "parameters": {
         "jsCode": "let decisions = [];\ntry { decisions = $('Filter Approval Decisions').all().map((i) => i.json); } catch (e) { decisions = []; }\nconst auditRows = $input.all().map((i) => i.json);\nconst logged = new Set();\nfor (const r of auditRows) {\n  if (String(r.stage || '').trim().toLowerCase() !== 'approval') continue;\n  const id = String(r.application_id || '').trim();\n  if (id) logged.add(id);\n}\nconst ts = new Date().toISOString();\nconst out = [];\nfor (const d of decisions) {\n  const id = String(d.application_id || '').trim();\n  if (!id || logged.has(id)) continue;\n  const status = String(d.status || '').trim();\n  const reviewer = String(d.reviewed_by ?? '').trim() || '(reviewer not recorded)';\n  const note = String(d.review_note ?? '').trim();\n  let detail = 'status set to ' + status + ' by ' + reviewer;\n  if (note) detail += ': ' + note;\n  out.push({ json: { timestamp: ts, application_id: id, developer_name: d.developer_name || '', stage: 'approval', detail, decision_source: 'Human', notes: '', developer_email: String(d.developer_email || '').trim(), organization: d.organization || '', project_type: d.project_type || '', status, reviewed_by: String(d.reviewed_by ?? '').trim(), review_note: note, eligibility_reason: String(d.eligibility_reason || '') } });\n}\nconsole.log('Filter Unlogged Approvals: ' + out.length + ' new approval(s)');\nreturn out;"
       },
-      "id": "01e43174-721a-4fbd-8264-3f713849f578",
+      "id": "dd83ce9b-0bb4-4ebd-a3d7-371b91092d8c",
       "name": "Filter Unlogged Approvals",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1088,
-        288
+        -3344,
+        384
       ]
     },
     {
@@ -856,13 +855,13 @@
           "cellFormat": "USER_ENTERED"
         }
       },
-      "id": "676a8573-d462-4443-84d9-ff8f5d35fe00",
+      "id": "4fb02ca2-7302-445e-b155-64fc35acbd2b",
       "name": "Append Approval Rows",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1312,
-        288
+        -3120,
+        384
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -875,13 +874,13 @@
       "parameters": {
         "jsCode": "// Phase 4 applicant email builder. Reference logic: scripts/notifications.js.\n// Template mirrored from templates/applicant_decision_email.html. Edit the\n// template file, re-run node scripts/notifications.check.mjs, then re-sync.\nconst TEMPLATE = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{{SUBJECT}}</title>\n</head>\n<body style=\"margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;\">\n  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#f4f5f7;padding:32px 0;\">\n    <tr>\n      <td align=\"center\">\n        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);\">\n          <tr>\n            <td style=\"background-color:{{BANNER_COLOR}};padding:28px 32px;\">\n              <p style=\"margin:0;color:#ffffff;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;\">Clean Energy Developer Vetting</p>\n              <h1 style=\"margin:8px 0 0;color:#ffffff;font-size:22px;font-weight:700;\">{{BANNER_HEADING}}</h1>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:32px;\">\n              <p style=\"margin:0 0 16px;color:#1f2937;font-size:15px;line-height:1.6;\">Hi {{DEVELOPER_NAME}},</p>\n              <p style=\"margin:0 0 20px;color:#1f2937;font-size:15px;line-height:1.6;\">{{INTRO_LINE}}</p>\n              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#f9fafb;border-radius:8px;margin:0 0 20px;\">\n                <tr>\n                  <td style=\"padding:16px 20px;\">\n                    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n                      <tr><td style=\"padding:4px 0;color:#6b7280;font-size:13px;width:140px;\">Organization</td><td style=\"padding:4px 0;color:#1f2937;font-size:13px;font-weight:600;\">{{ORGANIZATION}}</td></tr>\n                      <tr><td style=\"padding:4px 0;color:#6b7280;font-size:13px;\">Project type</td><td style=\"padding:4px 0;color:#1f2937;font-size:13px;font-weight:600;\">{{PROJECT_TYPE}}</td></tr>\n                      <tr><td style=\"padding:4px 0;color:#6b7280;font-size:13px;\">Reference ID</td><td style=\"padding:4px 0;color:#1f2937;font-size:13px;font-weight:600;\">{{APPLICATION_ID}}</td></tr>\n                    </table>\n                  </td>\n                </tr>\n              </table>\n              <p style=\"margin:0 0 8px;color:#1f2937;font-size:14px;font-weight:600;\">{{REASON_LABEL}}</p>\n              <p style=\"margin:0 0 24px;color:#374151;font-size:14px;line-height:1.6;\">{{REASON_TEXT}}</p>\n              <p style=\"margin:0;color:#9ca3af;font-size:12px;line-height:1.6;\">This is an automated notification from the Clean Energy Developer Vetting system. If you have questions about this decision, please reply to this email.</p>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\nfunction escapeHtml(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\nfunction fillTemplate(t, values) { let out = String(t); for (const k of Object.keys(values)) out = out.split('{{' + k + '}}').join(String(values[k] ?? '')); return out; }\nconst REASON_CAPACITY = 'The stated project capacity did not meet our minimum capacity requirement for this program.';\nconst REASON_LICENSE = 'We were unable to confirm an active license or permit for this project.';\nconst REASON_APPROVED = 'Your submission met our eligibility criteria for project capacity and licensing.';\nconst REASON_FALLBACK = 'Your submission did not meet our eligibility requirements for this program. Please reply to this email if you would like more information.';\nfunction applicantReason(row) {\n  const note = String(row.review_note ?? '').trim();\n  if (note) return note;\n  if (String(row.status || '').trim() === 'Approved') return REASON_APPROVED;\n  const r = String(row.eligibility_reason || '');\n  const parts = [];\n  if (/capacity[\\s\\S]*below[\\s\\S]*minimum/i.test(r)) parts.push(REASON_CAPACITY);\n  if (/unlicensed/i.test(r)) parts.push(REASON_LICENSE);\n  return parts.length ? parts.join(' ') : REASON_FALLBACK;\n}\nconst cfg = $('Config').first().json;\nconst reviewers = Array.isArray(cfg.REVIEWER_EMAILS) ? cfg.REVIEWER_EMAILS.map((s) => String(s || '').trim()).filter(Boolean) : [];\nconst ccOn = cfg.APPLICANT_EMAIL_CC_REVIEWERS === true || String(cfg.APPLICANT_EMAIL_CC_REVIEWERS || '').trim().toUpperCase() === 'TRUE';\nconst live = cfg.NOTIFICATIONS_LIVE === true || String(cfg.NOTIFICATIONS_LIVE || '').trim().toUpperCase() === 'TRUE';\nlet decisions = [];\ntry { decisions = $('Filter Unlogged Approvals').all().map((i) => i.json); } catch (e) { decisions = []; }\nreturn decisions.map((d) => {\n  const approved = String(d.status || '').trim() === 'Approved';\n  const reasonText = applicantReason(d);\n  const subject = approved ? 'Application Approved - Clean Energy Developer Vetting' : 'Update on your application - Clean Energy Developer Vetting';\n  const html = fillTemplate(TEMPLATE, { SUBJECT: subject, BANNER_COLOR: approved ? '#16a34a' : '#b45309', BANNER_HEADING: approved ? 'Application Approved' : 'Application Not Approved', DEVELOPER_NAME: escapeHtml(d.developer_name), INTRO_LINE: approved ? 'Good news. Your application has been approved.' : 'Thank you for your application. After review, we are unable to approve it at this time.', ORGANIZATION: escapeHtml(d.organization), PROJECT_TYPE: escapeHtml(d.project_type), APPLICATION_ID: escapeHtml(d.application_id), REASON_LABEL: 'Reason for this decision', REASON_TEXT: escapeHtml(reasonText) });\n  const to = String(d.developer_email || '').trim();\n  return { json: { to, cc: ccOn ? reviewers.join(',') : '', subject, html_body: html, application_id: String(d.application_id || ''), send_allowed: live && !!to } };\n});"
       },
-      "id": "ad0740c7-c6ec-4992-9fb9-9a381b194f66",
+      "id": "f3966fe2-4869-4c1d-b9b1-435ac7998a99",
       "name": "Build Applicant Email",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1536,
-        288
+        -2896,
+        384
       ]
     },
     {
@@ -908,13 +907,13 @@
         },
         "options": {}
       },
-      "id": "14121f43-41f5-47ef-a6a9-ef47664cd642",
+      "id": "e95fd5ad-194c-4927-89e9-6f0c33cb9000",
       "name": "Notifications Live?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1760,
-        288
+        -2672,
+        384
       ]
     },
     {
@@ -926,17 +925,17 @@
           "appendAttribution": false,
           "ccList": "={{ $json.cc }}"
         },
-        "resource": "message",
+        "emailType": "html",
         "operation": "send",
-        "emailType": "html"
+        "resource": "message"
       },
-      "id": "c90900b6-f813-4804-a7cc-c721e44c08db",
+      "id": "473b6984-3f68-49bf-9fd4-bc19ac83e493",
       "name": "Send Applicant Email",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        1984,
-        288
+        -2448,
+        384
       ],
       "webhookId": "015db1a1-ee32-4361-9e83-59ec6361732c",
       "credentials": {
@@ -947,13 +946,13 @@
       }
     },
     {
-      "id": "12f5c6e9-c465-43e6-824a-9439a9eb5fc5",
+      "id": "48e41dbb-9263-4073-83bf-36bae05d34d6",
       "name": "Read Settings",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        128,
-        -64
+        -4464,
+        144
       ],
       "parameters": {
         "documentId": {
@@ -974,6 +973,135 @@
           "name": "ayosmart Sheet"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Config').first().json.OCR_ENABLED }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ $json.isPdf }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ $json.ocrEligible }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3f4f7079-8837-445e-8372-cc99c51977c3",
+      "name": "Needs OCR?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1776,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ocr.space/parse/image",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "language",
+              "value": "={{ $('Config').first().json.OCR_LANGUAGE }}",
+              "parameterType": "formData"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "9f673977-edef-405e-99c0-4bfc432558a2",
+      "name": "OCR Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1552,
+        -96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "continueOnFail": true,
+      "onError": "continueRegularOutput",
+      "notes": "OCR.space key lives in an httpHeaderAuth credential (header apikey) attached here in the n8n UI. Never in Settings, the repo, or node params. Ships with no credential; with OCR_ENABLED false nothing reaches this node."
+    },
+    {
+      "parameters": {
+        "jsCode": "let splitItems = [];\ntry { splitItems = $('Split Doc URLs').all(); } catch (e) { splitItems = []; }\nconst splitByUrl = {};\nfor (const s of splitItems) {\n  const j = (s && s.json) || {};\n  if (j.originalUrl && !splitByUrl[j.originalUrl]) splitByUrl[j.originalUrl] = j;\n}\n// Branch 0 of Needs OCR? is the true output: exactly the OCR-bound docs.\n// OCR Request emits one output item per input (alwaysOutputData), so index i\n// here pairs with needy[i]. Each needy item is a Normalize output already\n// carrying its full Split row, so sourcing is exact: match originalUrl first,\n// take the paired needy row when the URL was stripped, never a first-item\n// fallback for routing.\nlet needy = [];\ntry { needy = $('Needs OCR?').all(); } catch (e) { needy = []; }\nconst items = $input.all();\nconst results = [];\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const json = item.json || {};\n  const src = (needy[i] && needy[i].json) || {};\n  const originalUrl = json.originalUrl || src.originalUrl || '';\n  let split = (originalUrl && splitByUrl[originalUrl]) || null;\n  if (!split && src.originalUrl) split = src;\n  if (!split) split = {};\n  let text = '';\n  let note = '';\n  const err = json.error || json.downloadError;\n  if (err) {\n    note = 'OCR request failed: ' + String((err && err.message) || err);\n  } else {\n    const body = json.data !== undefined ? json.data : json;\n    let r = body;\n    if (typeof r === 'string') {\n      try { r = JSON.parse(r); } catch (e) { r = null; note = 'OCR response was not valid JSON'; }\n    }\n    if (r && typeof r === 'object' && !note) {\n      if (r.IsErroredOnProcessing === true) {\n        const msg = Array.isArray(r.ErrorMessage) ? r.ErrorMessage.join('; ') : String(r.ErrorMessage || 'unknown error');\n        note = 'OCR provider error: ' + msg;\n      } else {\n        const prs = Array.isArray(r.ParsedResults) ? r.ParsedResults : [];\n        const parts = [];\n        for (const pr of prs) {\n          if (pr && String(pr.ParsedText || '').trim()) parts.push(String(pr.ParsedText));\n        }\n        text = parts.join('\\n').replace(/\\s+/g, ' ').trim();\n        if (!text) note = 'OCR returned no text';\n      }\n    } else if (!note) {\n      note = 'OCR response was empty';\n    }\n  }\n  const ok = text.length >= 50;\n  const out = { json: { ...split, ...json, originalUrl, docText: ok ? text.slice(0, 12000) : '', docOk: ok, docNote: ok ? '' : (note || 'OCR text under 50 characters'), docSource: ok ? 'ocr' : (src.docSource || 'text-layer'), ocrEligible: false, contentType: json.contentType || src.contentType || '', isPdf: true }, pairedItem: { item: i } };\n  delete out.json.data;\n  delete out.json.statusCode;\n  delete out.json.headers;\n  delete out.json.error;\n  delete out.json.downloadError;\n  results.push(out);\n}\nreturn results;"
+      },
+      "id": "1ef2ffc0-22ab-48af-8d47-99ddb1eb65f4",
+      "name": "OCR Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1328,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "cfc8c85e-b930-440a-a49d-cfe7249710fe",
+      "name": "Merge OCR Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1104,
+        -32
+      ]
     }
   ],
   "connections": {
@@ -1137,7 +1265,7 @@
       "main": [
         [
           {
-            "node": "Aggregate Docs",
+            "node": "Needs OCR?",
             "type": "main",
             "index": 0
           }
@@ -1359,6 +1487,57 @@
           }
         ]
       ]
+    },
+    "Needs OCR?": {
+      "main": [
+        [
+          {
+            "node": "OCR Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge OCR Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Request": {
+      "main": [
+        [
+          {
+            "node": "OCR Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Normalize": {
+      "main": [
+        [
+          {
+            "node": "Merge OCR Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge OCR Results": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -1372,5 +1551,55 @@
     "builderVariant": "mcp"
   },
   "pinData": {},
-  "tags": []
+  "tags": [],
+  "nodeGroups": [
+    {
+      "id": "e069d757-3771-4c2b-a3f3-a4415d46cce0",
+      "name": "Read & Select Applications",
+      "nodeNames": [
+        "Read Applications",
+        "Select Unprocessed"
+      ],
+      "description": "Reads unprocessed applications from the sheet, then filters to the rows this run should actually process."
+    },
+    {
+      "id": "b1ead84f-8640-4f61-968c-ee4d5006065d",
+      "name": "OCR Fallback (scanned PDFs)",
+      "nodeNames": [
+        "Needs OCR?",
+        "OCR Request",
+        "OCR Normalize",
+        "Merge OCR Results"
+      ],
+      "description": "Per-document OCR fallback for scanned PDFs. Gated by OCR_ENABLED (ships false); same 50-char floor and 12000 cap as the text layer."
+    },
+    {
+      "id": "9317a7ba-8df6-450d-8acc-602113c34776",
+      "name": "Risk Scoring & Audit Log",
+      "nodeNames": [
+        "Risk Scoring",
+        "Update Application Row",
+        "Build Audit Rows",
+        "Append Audit Rows",
+        "Wait"
+      ],
+      "description": "Rule-based risk scoring, write-back to Applications, and the three-row Audit Log write."
+    },
+    {
+      "id": "51fea2ae-b7fe-4b20-b338-8429c445d470",
+      "name": "Approval Gate",
+      "nodeNames": [
+        "Read Applications for Approvals",
+        "Filter Approval Decisions",
+        "Read Audit Log",
+        "Filter Unlogged Approvals",
+        "Append Approval Rows",
+        "Build Applicant Email",
+        "Notifications Live?",
+        "Send Applicant Email"
+      ],
+      "description": "Logs human decisions, then builds applicant email. Gated by NOTIFICATIONS_LIVE."
+    }
+  ],
+  "activeVersion": null
 }

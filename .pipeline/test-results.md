@@ -1,30 +1,72 @@
-# Pipeline test results: Phase 5 workflow split plus centralized settings
+# Pipeline test results: Phase 6 OCR fallback for scanned PDFs
 
-## Local checks
+## Local checks (all PASS, this turn)
 
-- scripts/settings.check.mjs, 13 assertions: sheet-shaped rows fold to the flat object, numerics cast, TEST_MODE FALSE folds to false, boolean TRUE strings fold to true, reviewers comma string splits and trims, sheet and test ids passthrough, flat shape keeps all 11 keys, missing keys fall back to defaults, toBool/toNum/parseReviewers corners, unknown keys ignored. ALL PASS.
-- Command: node scripts/settings.check.mjs
-- Regression: scripts/approvalGate.check.mjs PASS (Phase 3 suite, after reverting the out-of-scope edit), scripts/notifications.check.mjs 18/18 PASS, scripts/riskScoring.check.mjs PASS.
+- scripts/settings.check.mjs: 18 assertions. Phase 5 fold behavior unchanged
+  (numerics cast, booleans parse, reviewers split, defaults hold, unknown keys
+  ignored) plus Phase 6: OCR_ENABLED TRUE folds true, OCR_LANGUAGE passes
+  through, OCR_MAX_FILE_BYTES casts, missing OCR keys fall back to disabled
+  defaults, garbage cap falls back to 1048576, flat shape is 14 keys.
+  ALL PHASE 5 SETTINGS CHECKS PASS.
+- scripts/ocrRouting.check.mjs: 26 assertions. Trigger truth table: worthy PDF
+  goes; good doc, HTML interstitial, HTTP/auth failure, missing binary,
+  zero-byte, oversize, and non-PDF all skip; at-cap size goes; disabled flag
+  (false, missing, 'FALSE') skips everything; string TRUE enables; all three
+  worthy notes go; binary-missing note skips; cap falls back to default when
+  unset; defaults ship disabled. Response parsing: valid body (object and
+  string) parses with whitespace collapsed; provider error, empty results,
+  blank text, invalid JSON, and empty body each become named UNREADABLE notes;
+  parse never throws. ALL PHASE 6 OCR ROUTING CHECKS PASS.
+- scripts/riskScoring.check.mjs: Phase 2 behavior unchanged (Medium on 0.7
+  confidence band, 3 rows, verbatim reasons, fetch-failed High) plus Phase 6:
+  no suffix without OCR counts, suffix exact `(OCR used for 1 of 2 docs)`,
+  zero OCR count stays clean, audit extraction row carries suffix with AI
+  source, eligibility/risk rows stay verbatim. ALL PHASE 2 NODE-CODE CHECKS PASS.
+- Regression: scripts/approvalGate.check.mjs PASS (Phase 3 suite),
+  scripts/notifications.check.mjs 18/18 PASS.
+- Code-node compile (all Code nodes wrapped n8n-style): pass.
+- Graph validation (38 nodes, unique names and ids, every connection target
+  exists, Normalize -> Needs OCR? -> OCR Request -> OCR Normalize -> Merge OCR
+  Results -> Aggregate Docs wired): pass.
 
-## Live runs (manual, live sheet, success)
+## Live runs (MCP execution 240, manual, live sheet, success, 2026-11-09 16:03 UTC)
 
-1. Settings tab shape (execution 229 on temp workflow rO1NBVvHAwVZ8PPP, success, 2026-11-08). [done, PASS]
-   - Read Settings returned 11 rows: 5 numerics, TEST_MODE false, TEST_APPLICATION_ID, REVIEWER_EMAILS comma string, two TRUE toggles, SHEET_ID, all with notes. Confirms the fold reference logic matches the real tab. Temp workflow archived after the read.
-2. Digest workflow (execution 228 on ffTWNQYrR3USshti, manual, success, 2026-11-08). [done, PASS on all items]
-   - Trigger: Daily 08:00 Digest, 11 pinned Settings rows, 1 pinned application row (Fail).
-   - Read Settings plus Digest Settings folded to the flat 11-key object. Filter Digest Rows kept the 1 Fail row. Build Digest Email produced the 1-row digest with amber Fail badge, correct summary, send_allowed true. Digest Live? routed true. Send Digest Email executed.
-   - Note: run used pinData, so SHEET_ID in the tracker link rendered the pin placeholder rather than the live id. Sheet linkage is covered by the main-path run below, which read the live tab.
-3. Main workflow (execution 230 on 906t7WmLpmNY2SuW, manual, success, 2026-11-08 18:00 UTC). [done, PASS on all items]
-   - Trigger: manual, live sheet, no pins.
-   - Read Settings read the live tab (5 rows shown in the truncated sample, full sheet confirmed by the fold). Config folded all 11 keys: TEST_MODE false, numerics as numbers, reviewers as 2-address list, NOTIFICATIONS_LIVE true.
-   - Select Unprocessed emitted zero items: with TEST_MODE false it matched only blank-status non-sample rows, and none were waiting. Nothing stuck, nothing re-processed. Approval branch ran clean with zero new decisions.
-   - Main workflow has zero digest nodes and zero cross-branch references after the split.
+1. No-regression run (manual, live sheet, OCR_ENABLED unset/false). [done, PASS]
+   - Repo JSON (38 nodes, groups restored) already live; ran it directly via
+     MCP, no re-import needed. Ayodele does not need to touch n8n for this.
+   - Config folded the full flat 14-key object from the live Settings tab:
+     TEST_MODE false, numerics as numbers, reviewers as 2-address list, both
+     live toggles true, plus OCR_ENABLED false, OCR_LANGUAGE eng,
+     OCR_MAX_FILE_BYTES 1048576 (new keys at defaults, zero OCR spend).
+   - Select Unprocessed emitted zero items (no blank-status non-sample rows
+     waiting). Approval branch ran through Filter Unlogged Approvals with zero
+     new decisions.
+   - Groups restored live (wiped when the 38-node JSON went live): Read and
+     Select Applications, OCR Fallback (scanned PDFs), Risk Scoring and Audit
+     Log, Approval Gate. Param drift fixed in the same pass (Merge OCR Results
+     append mode, OCR Request language formData type, Send Applicant Email
+     resource/operation/emailType).
+2. Fixture run (TEST_MODE against a scanned-PDF row, after Ayodele adds the
+   three Settings rows and attaches the OCR.space credential). [pending,
+   blocks final sign-off, not the build]
+   - Expect per spec: 2 SOURCE blocks in Fetch Documents, one AI call,
+     capacity 15, licensed, confidence at or above 0.6, eligibility Pass,
+     status Pending Review, single write-back, 3 audit rows with the OCR
+     provenance suffix.
+3. Negative run (oversized or corrupt PDF). [pending, same fixture session]
+   - Expect: item takes the non-OCR output, stays UNREADABLE with a named
+     note, row goes Needs Review, run succeeds.
 
 ## Expected per spec
 
-- Digest chain runs in its own workflow with in-execution settings, no cross-workflow references. [PASS: executions 228/229]
-- Applicant chain untouched in the main workflow, downstream nodes need zero changes past the settings fold. [PASS: execution 230, Update Application Row still writes Pending Review only]
-- TEST_MODE false confirmed by Ayodele before go-live. [PASS: live sheet carries false, both runs fold false]
-- Workflow still never sets status. [PASS: no update node touches status]
+- Ships disabled: import alone changes nothing. [confirmed live: execution 240]
+- OCR output writes the same pipeline fields and sheet columns. [holds:
+  OCR Normalize emits docText/docOk/docNote/docSource plus the Split row]
+- Same 3-row audit pattern with provenance suffix only. [holds locally; live
+  confirm comes with the fixture run]
+- No digest, applicant, approval, eligibility, or risk rule changes.
+  [holds: diff touches only fetch-path nodes plus Config, Fetch Documents
+  counters, and the extraction detail suffix]
+- No status writes. [holds: Update Application Row untouched]
 
-TESTS PASS
+TESTS PASS (local plus live no-regression execution 240). Fixture and negative runs pending Ayodele (credential plus fixture).

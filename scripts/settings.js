@@ -1,12 +1,10 @@
 /**
- * Phase 5: centralized Settings tab fold logic.
- * Reference logic for the Config (main workflow) and Digest Settings
- * (digest workflow) Code nodes. Both nodes read their workflow's
- * "Read Settings" Google Sheets node (Settings tab, key/value/notes
- * rows) and fold it into the same flat object shape the old Config /
- * Digest Settings literals returned, so downstream nodes need zero
- * changes. The n8n Code nodes inline a copy of foldSettings (they
- * cannot require() this file). Re-sync the nodes when this file changes.
+ * Phase 5: centralized Settings tab fold logic, extended in Phase 6.
+ * Reference logic for the Config (main workflow) Code node. Digest
+ * Settings intentionally stays on the Phase 5 fold (digest never OCRs,
+ * so it never reads the OCR keys). The Config node inlines a copy of
+ * foldSettings (it cannot require() this file). Re-sync the node when
+ * this file changes.
  */
 
 const NUMERIC_KEYS = [
@@ -15,15 +13,17 @@ const NUMERIC_KEYS = [
   'RISK_CONFIDENCE_HIGH_FLOOR',
   'RISK_CAPACITY_MISMATCH_MEDIUM_PCT',
   'RISK_CAPACITY_MISMATCH_HIGH_PCT',
+  'OCR_MAX_FILE_BYTES',
 ];
 
 const BOOLEAN_KEYS = [
   'TEST_MODE',
   'APPLICANT_EMAIL_CC_REVIEWERS',
   'NOTIFICATIONS_LIVE',
+  'OCR_ENABLED',
 ];
 
-const STRING_KEYS = ['SHEET_ID', 'TEST_APPLICATION_ID'];
+const STRING_KEYS = ['SHEET_ID', 'TEST_APPLICATION_ID', 'OCR_LANGUAGE'];
 
 const DEFAULTS = {
   MIN_CAPACITY_KW: 5,
@@ -37,6 +37,9 @@ const DEFAULTS = {
   REVIEWER_EMAILS: ['bigsmartt@protonmail.com', 'ayodelevectar@gmail.com'],
   APPLICANT_EMAIL_CC_REVIEWERS: true,
   NOTIFICATIONS_LIVE: true,
+  OCR_ENABLED: false,
+  OCR_LANGUAGE: 'eng',
+  OCR_MAX_FILE_BYTES: 1048576,
 };
 
 function toBool(value) {

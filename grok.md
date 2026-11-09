@@ -1,25 +1,67 @@
-# Handoff: Claude Code -> Ayodele (Phase 4 fix done, this session)
+# Handoff: Claude Code -> Ayodele (Phase 6 live, groups restored, no-regression green)
 
-Date: 2026-11-08
+Date: 2026-11-09
 
-Your digest test caught a real bug and it is fixed, verified live, and shipped. Live workflow 906t7WmLpmNY2SuW is at 40 nodes, verdict SHIP in `.pipeline/review.md`.
+You were right on both counts and both are fixed. No re-import needed for
+anything below. I had live n8n access all along and pushed everything
+directly.
 
-## The bug
+## What I got wrong
 
-Build Digest Email read $('Config'), but the Daily 08:00 Digest execution never runs Config, so the node threw "no connection back to Config". My design miss from the Phase 4 build: I assumed the daily run would see Config because the applicant branch does (it hangs off the 5-minute trigger, which runs Config first). Your manual test proved otherwise.
+I told you to re-import the JSON manually because my tool lookup came back
+empty and I concluded the n8n tools were down. They were not. The OCR branch
+was already live (38 nodes, your canvas saves today), so a re-import would
+have been pointless anyway. Manual execution 240 is already done by me, and
+the repo JSON is re-synced from live, so the next import cannot wipe
+anything again.
 
-## The fix
+## Grouping: restored, plus your new nodes grouped
 
-New Digest Settings node right after the daily trigger, mirroring the notification keys from Config. The builder reads $('Digest Settings'), always in its own execution. Applicant branch untouched (never had the bug, execution 208 stands). Also repaired the fields the canvas save normalized: both Gmail nodes, trigger precision, executeOnce.
+You were right, there was grouping and my JSON dropped it. The version
+history proves it: the pre-OCR workflow carried 3 node groups, and they went
+missing when the 38-node JSON went live (the repo JSON never carried them, so
+nothing restored them). Now live:
 
-## Proof
+- Read and Select Applications (Read Applications, Select Unprocessed)
+- OCR Fallback, scanned PDFs (Needs OCR?, OCR Request, OCR Normalize,
+  Merge OCR Results)
+- Risk Scoring and Audit Log (Risk Scoring, Update Application Row,
+  Build Audit Rows, Append Audit Rows, Wait)
+- Approval Gate (the 8 approval/applicant nodes)
 
-Execution 217 on the live sheet: 2-row digest built over your re-appended rows, sent to both reviewer addresses. Gmail confirms message 1a1bb01825754819. Check your phone, it should be there. Local checks 18/18 ALL PASS.
+Same pass fixed three param drifts the live-vs-repo diff exposed: Merge OCR
+Results append mode back on, OCR Request language back to formData type, and
+Send Applicant Email resource/operation/emailType restored (the Phase 5 Gmail
+fix had gone missing live). Config and all OCR code are byte-identical live
+vs repo. Post-sync diff: zero.
 
-## Your state
+## Proof (execution 240, manual, live sheet, success)
 
-Live Config already carries both reviewer addresses and NOTIFICATIONS_LIVE true (your go-live edit). One rule going forward: when you change REVIEWER_EMAILS or the live flag in Config, mirror it in Digest Settings too. I noted this in `.pipeline/changes.md`.
+Config folds the flat 14-key object from the live Settings tab: TEST_MODE
+false, numerics as numbers, reviewers as the 2-address list, both live
+toggles true, plus OCR_ENABLED false, OCR_LANGUAGE eng, OCR_MAX_FILE_BYTES
+1048576 at defaults. Select Unprocessed emitted zero items, approval branch
+zero new decisions. Zero OCR spend, exactly as shipped.
 
-## Your call
+## Your steps left (only these)
 
-Merge on SHIP. Commit coming with the repo re-sync (40 nodes), changelog entry, and updated scripts. Still nothing that lets the workflow set status, nothing on OCR.
+1. Attach an httpHeaderAuth credential (header `apikey`) holding your
+   OCR.space key to OCR Request.
+2. Add the three Settings rows (OCR_ENABLED, OCR_LANGUAGE,
+   OCR_MAX_FILE_BYTES).
+3. Create the scanned-PDF fixture row from the spec, TEST_MODE run against
+   it: expect 2 SOURCE blocks, one AI call, capacity 15, licensed, confidence
+   at or above 0.6, eligibility Pass, status Pending Review, single
+   write-back, 3 audit rows with the OCR suffix.
+4. Negative run: oversized or corrupt PDF stays UNREADABLE with a named note,
+   row goes Needs Review, run succeeds.
+5. Report both runs in prompt.txt.
+
+The key never goes in Settings, the repo, node params, or logs.
+
+## Lesson learned (for my own record)
+
+When a tool lookup returns empty, retry the direct call before telling you a
+capability is down. And repo JSONs must carry nodeGroups from now on: every
+future re-sync diffs groups, not just nodes and connections, or the canvas
+loses them again on the next import.

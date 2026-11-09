@@ -1,2 +1,55 @@
-Scratch pad for n8n node JSON and test notes. Not the project spec.
-Pass architect mail through grok.md / claude.md.
+The workflow executed successfully!, and i got a green PASS!!!!!
+
+Node = Update Application Row
+INPUT:
+
+[
+  {
+    "row_number": 5,
+    "application_id": "9f58adc9-79fb-4903-b189-381a9492a7e6",
+    "developer_name": "BigSmartt - PDF test",
+    "developer_email": "bigsmartt@protonmail.com",
+    "organization": "bigiiisjasa",
+    "project_type": "Wind",
+    "capacity_kw": 234,
+    "region": "Gombe",
+    "doc_urls": "https://docs.google.com/document/d/1Sud3YtWdTVd8ZGf4YT9EkndtDMq49AcYexUGPKme2I0/edit, https://drive.google.com/file/d/1Mz4UgpDqrWburk2ArJ8FgwxMsnfh2aFm/view",
+    "extracted_capacity_kw": 12,
+    "extracted_certifications": "ISO 9001, NERC mini-grid permit",
+    "extracted_licensing_status": "licensed",
+    "extraction_confidence": 0.9,
+    "eligibility_result": "Pass",
+    "eligibility_reason": "capacity 12kW meets 5kW minimum, licensed, confidence 0.9 at or above 0.6",
+    "status": "Pending Review",
+    "is_sample": false,
+    "MIN_CAPACITY_KW": 5,
+    "CONFIDENCE_REVIEW_THRESHOLD": 0.6,
+    "contentType": "text/plain; charset=utf-8",
+    "documentText": "SOURCE: https://docs.google.com/document/d/1Sud3YtWdTVd8ZGf4YT9EkndtDMq49AcYexUGPKme2I0/edit\nSunlight Developers Ltd — Solar Mini-Grid Pack Organization: Sunlight Developers Ltd Project type: Solar mini-grid Installed capacity: 12 kW Region: Kano State Licensing This developer is licensed by NERC for mini-grid operations. Licensing status: licensed. Certifications ISO 9001 NERC mini-grid permit",
+    "fetchNotes": [
+      "https://drive.google.com/file/d/1Mz4UgpDqrWburk2ArJ8FgwxMsnfh2aFm/view: missing from fetch path (no item reached Aggregate)"
+    ],
+    "fetchFailed": false,
+    "parseNote": ""
+  }
+]
+
+OUTPUT:
+
+[
+  {
+    "application_id": "9f58adc9-79fb-4903-b189-381a9492a7e6",
+    "extracted_capacity_kw": 12,
+    "extracted_certifications": "ISO 9001, NERC mini-grid permit",
+    "extracted_licensing_status": "licensed",
+    "extraction_confidence": 0.9,
+    "eligibility_result": "Pass",
+    "eligibility_reason": "capacity 12kW meets 5kW minimum, licensed, confidence 0.9 at or above 0.6",
+    "status": "Pending Review"
+  }
+]
+
+------------------------
+
+you need to commit all and push now (i will continue at home) on my home PC, so the claude/grok sessions on home PC should be to continue from where you guys stopped after pulling the project since the project is well structured and self explanatory.
+I will also install the playwright mcp to my cli at home.

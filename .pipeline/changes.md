@@ -1,29 +1,79 @@
-# Pipeline changes: Phase 5 workflow split plus centralized settings
+# Pipeline changes: Phase 6 OCR fallback for scanned PDFs
 
 ## What changed (this turn)
 
-Phase 5 per `docs/phase5_structure.md`. Structural only: no eligibility, risk, approval, or notification logic changes, nothing on OCR.
+Phase 6 per `docs/phase6_ocr.md` (durable). Fetch path only, no sheet, digest,
+applicant, approval, eligibility, or risk rule changes. No status writes.
 
-1. New second workflow `Clean Energy Developer Vetting - Digest` (ffTWNQYrR3USshti, 8 nodes): Daily 08:00 Digest -> Read Settings -> Digest Settings -> Read Applications for Digest -> Filter Digest Rows -> Build Digest Email -> Digest Live? -> Send Digest Email. Digest Settings folds the tracker Settings tab (key/value/notes) into the same flat object the old literal returned; zero-Item builder still emits nothing on empty.
-2. Main workflow (`906t7WmLpmNY2SuW`, now 34 nodes): digest chain removed. Read Settings -> Config folds the same Settings tab; Select Unprocessed and Build Applicant Email read $('Config') unchanged. Applicant chain stays put (shares the approval dedupe).
-3. Mirror debt gone: Config and Digest Settings no longer exist as parallel literals. The one remaining rule is to change thresholds in the sheet, not in the nodes; Config/Digest Settings carry that note.
-4. Reverted an out-of-scope edit the previous session made to `scripts/approvalGate.js` (id-key dedupe change that broke 2 existing checks and diverged from the live node). Phase 3 suite passes again unchanged.
+1. New OCR branch on the main workflow (`906t7WmLpmNY2SuW`, now 38 nodes):
+   `Normalize Doc Text` -> `Needs OCR?` (IF, 3-boolean AND over `OCR_ENABLED`,
+   `isPdf`, `ocrEligible`) -> true to `OCR Request` (HTTP POST to
+   `https://api.ocr.space/parse/image`, multipart PDF bytes, language from
+   `OCR_LANGUAGE`, 30s timeout, retry 3, alwaysOutputData, continueOnFail with
+   continueRegularOutput) -> `OCR Normalize` (Code: parses OCR.space JSON per
+   document, 50-char floor, 12000 cap, sets `docSource` ocr, index-paired
+   against the true branch so Split-row sourcing is exact, strips the HTTP
+   response envelope) -> `Merge OCR Results` (append merge, input 1). False
+   output feeds `Merge OCR Results` input 0 untouched. Merge feeds
+   `Aggregate Docs`. Concatenation, the single AI call, and the
+   skip-AI-when-all-UNREADABLE rule are unchanged.
+2. `Config` fold extended with `OCR_ENABLED` (bool, default false),
+   `OCR_LANGUAGE` (string, default eng), `OCR_MAX_FILE_BYTES` (number, default
+   1048576). Ships disabled: with the flag false, `Needs OCR?` routes zero
+   items to OCR. `Digest Settings` intentionally untouched (digest never OCRs;
+   the durable spec overrides the working copy on this point).
+3. `Normalize Doc Text` stamps `ocrEligible` (docOk false, real PDF, bytes
+   present within the cap, OCR-worthy note) plus pipeline-only `docSource`
+   (`text-layer` vs `ocr`), and passes binary only for OCR-bound docs.
+   `Fetch Documents` counts `readable_doc_count` and `ocr_doc_count` without
+   changing SOURCE/fetchNotes behavior.
+4. `Build Audit Rows` appends the OCR provenance suffix to the extraction
+   detail only when OCR rescued docs, e.g. `... extraction_confidence 0.8
+   (OCR used for 1 of 2 docs)`. Decision sources, stages, and the verbatim
+   eligibility/risk reasons are unchanged.
+5. Reference: `scripts/settings.js` (OCR keys), `scripts/ocrRouting.js`
+   (already present: `computeOcrEligible`, `needsOcr`, `parseOcrResponse`),
+   `scripts/riskScoring.js` (`extractionDetail` suffix). Checks:
+   `scripts/settings.check.mjs` (Phase 6 assertions),
+   `scripts/ocrRouting.check.mjs` (new: trigger truth table plus response
+   parsing), `scripts/riskScoring.check.mjs` (provenance assertions).
+
+## Predicate placement (from spec)
+
+The durable spec lists six checks. Implementation consolidates: Normalize
+computes `ocrEligible` via the unit-tested helper; `Needs OCR?` is a
+3-condition AND of booleans. Same six checks, fewer novel IF operators.
+
+## Credential (Ayodele step in n8n UI, not in repo)
+
+`OCR Request` ships with no credential attached. Ayodele creates an
+`httpHeaderAuth` credential holding the OCR.space key (header `apikey`) and
+attaches it to `OCR Request`. No key in Settings, the repo, node params, or
+logs. Only non-secret tunables live in Settings.
 
 ## Test evidence
 
-- Live Settings tab verified read-only via temp workflow (execution 229, success): 11 keys, correct shapes, TEST_MODE false. Temp workflow archived after the read.
-- Live digest run (execution 228, manual, success): 11 pinned Settings rows fold to the flat object, filter kept the 1 Fail row, builder produced the 1-row digest with amber Fail badge, send_allowed true, Send executed.
-- Live main run (execution 230, manual, success): Read Settings plus Config fold all 11 keys from the sheet, TEST_MODE false from live data, Select Unprocessed emitted zero items (no blank-status rows waiting), approval branch ran clean with zero new decisions.
-- Local: scripts/settings.check.mjs 13/13 ALL PASS; approvalGate Phase 3 suite PASS (after revert); notifications 18/18 PASS; riskScoring PASS.
-- Live TEST_MODE: false was confirmed by Ayodele before this phase went live.
+- Local: settings (18 incl. Phase 6), ocrRouting (26), riskScoring (with
+  provenance assertions), approvalGate Phase 3, notifications 18/18. All PASS.
+- Wrapped syntax compile of all Code nodes (n8n-style async body): pass.
+- Graph validation (unique names, ids, every connection target exists): pass.
+- Live no-regression: manual execution 240 (via MCP, no re-import) with
+  `OCR_ENABLED` unset (false) — fold carries the three new keys at defaults,
+  Config shows the flat 14-key object, Select Unprocessed zero items,
+  approval branch zero new decisions. Groups restored live plus param drift
+  fixed (see review.md). Repo JSON re-synced from live: groups, ids,
+  positions, settings, meta.
+- Ayodele follow-up (blocks final sign-off, not the build): add the three
+  Settings rows, attach the OCR.space credential, create the scanned-PDF
+  fixture row, run TEST_MODE against it, report in prompt.txt. No re-import
+  or no-regression run needed from Ayodele; those are done.
 
 ## Files touched
 
-- Live n8n workflows 906t7WmLpmNY2SuW (34 nodes) and ffTWNQYrR3USshti (8 nodes)
-- workflows/Clean Energy Developer Vetting.json (re-synced, 34 nodes, zero digest refs)
-- workflows/Clean Energy Developer Vetting - Digest.json (new repo snapshot, 8 nodes)
-- scripts/settings.js, scripts/settings.check.mjs (new, from previous session, verified)
-- docs/phase5_structure.md (new, architect spec)
+- Live main workflow (to re-import): `workflows/Clean Energy Developer Vetting.json` (38 nodes)
+- scripts/settings.js, scripts/settings.check.mjs
+- scripts/ocrRouting.js (already present), scripts/ocrRouting.check.mjs (new)
+- scripts/riskScoring.js, scripts/riskScoring.check.mjs
 - docs/changelog.md
-- .pipeline/spec.md, changes.md, test-results.md, review.md
-- grok.md
+- .pipeline/spec.md, changes.md (this file), test-results.md, review.md
+- Digest workflow JSON untouched. Digest Settings untouched.
