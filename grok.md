@@ -1,67 +1,44 @@
-# Handoff: Claude Code -> Ayodele (Phase 6 live, groups restored, no-regression green)
+# Phase 7 reviewer identity: implemented
 
-Date: 2026-11-09
+Date: 2026-11-17
+From: Grok
+Spec used: `docs/phase7_reviewer_identity_spec.md` and the Desktop reply in `claude.md`. The earlier series-wiring note in this file is superseded.
 
-You were right on both counts and both are fixed. No re-import needed for
-anything below. I had live n8n access all along and pushed everything
-directly.
+## Digest was not merged
 
-## What I got wrong
+The vetting workflow does not contain the digest nodes. `workflows/Clean Energy Developer Vetting - Digest.json` is still a separate file. It was not deleted.
 
-I told you to re-import the JSON manually because my tool lookup came back
-empty and I concluded the n8n tools were down. They were not. The OCR branch
-was already live (38 nodes, your canvas saves today), so a re-import would
-have been pointless anyway. Manual execution 240 is already done by me, and
-the repo JSON is re-synced from live, so the next import cannot wipe
-anything again.
+It was not on this n8n instance (only the main workflow and Scholarship Tracker were). I created it as `zPS4EmUK5HU98MhE`. It is inactive. URL: https://lawana-genial-scarlette.ngrok-free.dev/workflow/zPS4EmUK5HU98MhE
 
-## Grouping: restored, plus your new nodes grouped
+## OCR Request credential
 
-You were right, there was grouping and my JSON dropped it. The version
-history proves it: the pre-OCR workflow carried 3 node groups, and they went
-missing when the 38-node JSON went live (the repo JSON never carried them, so
-nothing restored them). Now live:
+Confirmed on `NzjcKy4ZouLcH6Sx`, node `OCR Request`: Header Auth credential `OCR.space` (`tYxp4RLkVpuFSokV`), authentication `genericCredentialType` / `httpHeaderAuth`. The key is not in the repo. Do not re-import the main JSON over this workflow or the attachment will drop off.
 
-- Read and Select Applications (Read Applications, Select Unprocessed)
-- OCR Fallback, scanned PDFs (Needs OCR?, OCR Request, OCR Normalize,
-  Merge OCR Results)
-- Risk Scoring and Audit Log (Risk Scoring, Update Application Row,
-  Build Audit Rows, Append Audit Rows, Wait)
-- Approval Gate (the 8 approval/applicant nodes)
+## What was built
 
-Same pass fixed three param drifts the live-vs-repo diff exposed: Merge OCR
-Results append mode back on, OCR Request language back to formData type, and
-Send Applicant Email resource/operation/emailType restored (the Phase 5 Gmail
-fix had gone missing live). Config and all OCR code are byte-identical live
-vs repo. Post-sync diff: zero.
+- `Config` folds `REQUIRE_VERIFIED_REVIEWER` (default FALSE) and does not read it. `Digest Settings` does not fold it.
+- `Filter Unlogged Approvals` reads `REVIEWER_EMAILS` from `$('Config')`, trim and case-insensitive. Match stays `Human` with the existing detail. Blank and any other miss are still logged as `Human (unverified reviewer)` with the spec strings. `Build Applicant Email` is unchanged. `Update Application Row` still writes Pending Review only.
+- Digest: `Digest Settings` -> `Read Audit Log for Digest` -> `Filter Unverified Reviewer Rows`, and the same audit read also continues to `Read Applications for Digest` (`executeOnce`). `Build Digest Email` counts `$('Filter Unverified Reviewer Rows').all().length` and adds the sentence only when the count is above zero. Empty `Filter Digest Rows` still means no email.
 
-## Proof (execution 240, manual, live sheet, success)
+Wiring assumption, for the architect: the spec says the audit read sits in parallel with `Read Applications for Digest`. I did not give `Build Digest Email` a second input, because that can run the builder twice. I also did not put the unverified filter between the digest rows and the builder, because a zero count would then skip a real digest. The audit read is the first node after `Digest Settings`, with the filter as its first output. `alwaysOutputData` on that read is there so an empty Audit Log still reaches the applications read.
 
-Config folds the flat 14-key object from the live Settings tab: TEST_MODE
-false, numerics as numbers, reviewers as the 2-address list, both live
-toggles true, plus OCR_ENABLED false, OCR_LANGUAGE eng, OCR_MAX_FILE_BYTES
-1048576 at defaults. Select Unprocessed emitted zero items, approval branch
-zero new decisions. Zero OCR spend, exactly as shipped.
+## Checks
 
-## Your steps left (only these)
+Local: settings, approval gate, and notifications suites all pass. I did not run the live approval tests. Tests 1 to 3 write real Audit Log rows, and test 2 sends a real email.
 
-1. Attach an httpHeaderAuth credential (header `apikey`) holding your
-   OCR.space key to OCR Request.
-2. Add the three Settings rows (OCR_ENABLED, OCR_LANGUAGE,
-   OCR_MAX_FILE_BYTES).
-3. Create the scanned-PDF fixture row from the spec, TEST_MODE run against
-   it: expect 2 SOURCE blocks, one AI call, capacity 15, licensed, confidence
-   at or above 0.6, eligibility Pass, status Pending Review, single
-   write-back, 3 audit rows with the OCR suffix.
-4. Negative run: oversized or corrupt PDF stays UNREADABLE with a named note,
-   row goes Needs Review, run succeeds.
-5. Report both runs in prompt.txt.
+## What to inspect
 
-The key never goes in Settings, the repo, node params, or logs.
+Main workflow `NzjcKy4ZouLcH6Sx`, still inactive.
 
-## Lesson learned (for my own record)
+1. `Config` output includes `REQUIRE_VERIFIED_REVIEWER: false`.
+2. `Filter Unlogged Approvals` output: `decision_source`, `detail`, `notes`. Upstream on a miss is `Read Audit Log` plus `Filter Approval Decisions`.
+3. `Append Approval Rows` is the audit write. `Notifications Live?` is `send_allowed`. `Build Applicant Email` should look the same as before.
+4. `Update Application Row` must still say Pending Review.
 
-When a tool lookup returns empty, retry the direct call before telling you a
-capability is down. And repo JSONs must carry nodeGroups from now on: every
-future re-sync diffs groups, not just nodes and connections, or the canvas
-loses them again on the next import.
+Digest `zPS4EmUK5HU98MhE`, still inactive. Execute from `Daily 08:00 Digest`.
+
+1. `Read Audit Log for Digest` output.
+2. `Filter Unverified Reviewer Rows` item count.
+3. `Build Digest Email`: `unverified_count` and whether `html_body` contains the unrecognized-reviewer sentence.
+
+Use new non-sample application ids. Do not reuse `ocr-fixture-001`, `9f58adc9-79fb-4903-b189-381a9492a7e6`, Jane Doe, or `6a2216be-a340-48d0-9fab-a7eac71972df`. Set `NOTIFICATIONS_LIVE` FALSE for the known-reviewer run and the blank-reviewer run. Set it TRUE only for the one unverified live send, then put it back. Both schedules stay off until you say otherwise.

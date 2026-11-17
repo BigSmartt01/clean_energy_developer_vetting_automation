@@ -77,6 +77,20 @@ check('invalid JSON becomes named note',
   parseOcrResponse('not json{').note === 'OCR response was not valid JSON');
 check('empty body becomes named note',
   parseOcrResponse(null).note === 'OCR response was empty');
+check('fullResponse envelope body parses',
+  parseOcrResponse({ statusCode: 200, headers: {}, body: goodBody }).ok === true
+  && parseOcrResponse({ statusCode: 200, headers: {}, body: goodBody }).text === 'Installed capacity: 12 kW Licensed by NERC',
+  JSON.stringify(parseOcrResponse({ statusCode: 200, headers: {}, body: goodBody })));
+check('string body inside envelope parses',
+  parseOcrResponse({ statusCode: 200, body: JSON.stringify(goodBody) }).ok === true);
+check('legacy data fallback parses',
+  parseOcrResponse({ statusCode: 200, data: goodBody }).ok === true);
+check('envelope 401 names missing or rejected key',
+  parseOcrResponse({ statusCode: 401, body: goodBody }).note === 'OCR HTTP 401 (missing or rejected key)');
+check('envelope 500 names status',
+  parseOcrResponse({ statusCode: 500, body: goodBody }).note === 'OCR HTTP 500');
+check('envelope error names request failure',
+  parseOcrResponse({ error: new Error('socket hang up') }).note === 'OCR request failed: socket hang up');
 check('parse never throws', (() => { try { parseOcrResponse(undefined); return true; } catch (e) { return false; } })());
 
 if (failures) {

@@ -92,6 +92,31 @@ function filterDigestRows(rows) {
   return rows.filter(isDigestRow);
 }
 
+function unverifiedReviewerLine(count) {
+  const n = Math.floor(Number(count));
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return n + ' approval decision' + (n === 1 ? '' : 's') + ' in the last 24 hours came from an unrecognized reviewer and should be double-checked.';
+}
+
+function unverifiedReviewerHtml(count) {
+  const line = unverifiedReviewerLine(count);
+  if (!line) return '';
+  return '<tr><td style="padding:0 32px 8px;"><p style="margin:0 0 12px;color:#92400e;font-size:14px;line-height:1.6;">' + escapeHtml(line) + '</p></td></tr>';
+}
+
+function filterUnverifiedReviewerRows(rows, now) {
+  const end = now instanceof Date ? now : new Date(now);
+  const endMs = end.getTime();
+  const startMs = endMs - (24 * 60 * 60 * 1000);
+  return (Array.isArray(rows) ? rows : []).filter((row) => {
+    if (String(row.stage || '').trim().toLowerCase() !== 'approval') return false;
+    if (row.decision_source !== 'Human (unverified reviewer)') return false;
+    const ms = new Date(row.timestamp).getTime();
+    if (!Number.isFinite(ms)) return false;
+    return ms >= startMs && ms <= endMs;
+  });
+}
+
 function badgeFor(j) {
   if (String(j.risk_level || '').trim() === 'High') return { text: 'High risk', color: BADGE_HIGH_COLOR };
   if (String(j.eligibility_result || '').trim() === 'Needs Review') return { text: 'Needs review', color: BADGE_AMBER_COLOR };
@@ -107,7 +132,7 @@ function reasonSummaryFor(j) {
   return elig;
 }
 
-function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl, settings) {
+function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl, settings, unverifiedCount) {
   if (!rows.length) return null;
   const reviewers = settings && Array.isArray(settings.REVIEWER_EMAILS)
     ? settings.REVIEWER_EMAILS.map((s) => String(s || '').trim()).filter(Boolean)
@@ -129,14 +154,23 @@ function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl, settings) 
   }).join('');
   const count = rows.length;
   const subject = count + ' application' + (count === 1 ? '' : 's') + ' awaiting review - Clean Energy Developer Vetting digest';
+  const unverifiedLine = unverifiedReviewerLine(unverifiedCount);
   const html = fillTemplate(emailTemplate, {
     SUBJECT: subject,
     ROW_COUNT: String(count),
     PLURAL_S: count === 1 ? '' : 's',
     ROW_BLOCKS: blocks,
+    UNVERIFIED_LINE: unverifiedReviewerHtml(unverifiedCount),
     SHEET_URL: sheetUrl,
   });
-  return { to: reviewers.join(','), subject, html, row_count: count, send_allowed: live && reviewers.length > 0 };
+  return {
+    to: reviewers.join(','),
+    subject,
+    html,
+    row_count: count,
+    unverified_count: unverifiedLine ? Math.floor(Number(unverifiedCount)) : 0,
+    send_allowed: live && reviewers.length > 0,
+  };
 }
 
 module.exports = {
@@ -147,6 +181,9 @@ module.exports = {
   isSampleValue,
   isDigestRow,
   filterDigestRows,
+  unverifiedReviewerLine,
+  unverifiedReviewerHtml,
+  filterUnverifiedReviewerRows,
   badgeFor,
   reasonSummaryFor,
   buildDigestEmail,

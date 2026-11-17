@@ -91,7 +91,8 @@
           "id": "4Ief3qBET4FmcAo9",
           "name": "ayosmart Sheet"
         }
-      }
+      },
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -116,7 +117,7 @@
         128
       ],
       "parameters": {
-        "jsCode": "// Phase 4 digest builder. Reference logic: scripts/notifications.js.\n// Row and email templates mirrored from templates/reviewer_digest_row.html\n// and templates/reviewer_digest_email.html. Zero matching rows returns []\n// so no empty digest is ever sent. Settings come from $('Digest Settings')\n// because the Daily trigger execution never runs the Config node.\nconst ROW_TEMPLATE = `<tr>\n  <td style=\"padding:14px 16px;background-color:#f9fafb;border-radius:8px;border-left:4px solid {{ROW_ACCENT_COLOR}};\">\n    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n      <tr>\n        <td>\n          <p style=\"margin:0 0 2px;color:#1f2937;font-size:14px;font-weight:600;\">{{DEVELOPER_NAME}} &middot; {{ORGANIZATION}}</p>\n          <p style=\"margin:0;color:#6b7280;font-size:12px;\">{{PROJECT_TYPE}} &middot; Ref {{APPLICATION_ID}}</p>\n        </td>\n        <td align=\"right\" valign=\"top\">\n          <span style=\"display:inline-block;background-color:{{BADGE_COLOR}};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;\">{{BADGE_TEXT}}</span>\n        </td>\n      </tr>\n      <tr>\n        <td colspan=\"2\" style=\"padding-top:8px;\">\n          <p style=\"margin:0;color:#374151;font-size:13px;line-height:1.5;\">{{REASON_SUMMARY}}</p>\n        </td>\n      </tr>\n    </table>\n  </td>\n</tr>\n<tr><td style=\"height:10px;line-height:10px;font-size:0;\">&nbsp;</td></tr>`;\nconst EMAIL_TEMPLATE = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{{SUBJECT}}</title>\n</head>\n<body style=\"margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;\">\n  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#f4f5f7;padding:32px 0;\">\n    <tr>\n      <td align=\"center\">\n        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);\">\n          <tr>\n            <td style=\"background-color:#1f2937;padding:28px 32px;\">\n              <p style=\"margin:0;color:#ffffff;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.85;\">Clean Energy Developer Vetting</p>\n              <h1 style=\"margin:8px 0 0;color:#ffffff;font-size:22px;font-weight:700;\">{{ROW_COUNT}} application{{PLURAL_S}} awaiting review</h1>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:24px 32px 8px;\">\n              <p style=\"margin:0 0 20px;color:#374151;font-size:14px;line-height:1.6;\">Daily digest of applications currently Pending Review that failed eligibility, need review, or scored High risk. Open the tracker to act.</p>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:0 32px 24px;\">\n              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n                {{ROW_BLOCKS}}\n              </table>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:0 32px 28px;\">\n              <a href=\"{{SHEET_URL}}\" style=\"display:inline-block;background-color:#1f2937;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 20px;border-radius:6px;\">Open the tracker</a>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\nfunction escapeHtml(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\nfunction fillTemplate(t, values) { let out = String(t); for (const k of Object.keys(values)) out = out.split('{{' + k + '}}').join(String(values[k] ?? '')); return out; }\nconst cfg = $('Digest Settings').first().json;\nconst reviewers = Array.isArray(cfg.REVIEWER_EMAILS) ? cfg.REVIEWER_EMAILS.map((s) => String(s || '').trim()).filter(Boolean) : [];\nconst live = cfg.NOTIFICATIONS_LIVE === true || String(cfg.NOTIFICATIONS_LIVE || '').trim().toUpperCase() === 'TRUE';\nconst sheetUrl = 'https://docs.google.com/spreadsheets/d/' + String(cfg.SHEET_ID || '') + '/edit';\nlet rows = [];\ntry { rows = $('Filter Digest Rows').all().map((i) => i.json); } catch (e) { rows = []; }\nif (!rows.length) return [];\nconst blocks = rows.map((j) => {\n  const isHigh = String(j.risk_level || '').trim() === 'High';\n  const badge = isHigh ? { text: 'High risk', color: '#dc2626' } : (String(j.eligibility_result || '').trim() === 'Needs Review' ? { text: 'Needs review', color: '#d97706' } : { text: 'Fail', color: '#d97706' });\n  const elig = String(j.eligibility_reason || '').trim();\n  const risk = String(j.risk_reason || '').trim();\n  const summary = (isHigh && risk) ? (elig ? elig + '; ' + risk : risk) : elig;\n  return fillTemplate(ROW_TEMPLATE, { ROW_ACCENT_COLOR: badge.color, BADGE_COLOR: badge.color, BADGE_TEXT: badge.text, DEVELOPER_NAME: escapeHtml(j.developer_name), ORGANIZATION: escapeHtml(j.organization), PROJECT_TYPE: escapeHtml(j.project_type), APPLICATION_ID: escapeHtml(j.application_id), REASON_SUMMARY: escapeHtml(summary) });\n}).join('');\nconst count = rows.length;\nconst subject = count + ' application' + (count === 1 ? '' : 's') + ' awaiting review - Clean Energy Developer Vetting digest';\nconst html = fillTemplate(EMAIL_TEMPLATE, { SUBJECT: subject, ROW_COUNT: String(count), PLURAL_S: count === 1 ? '' : 's', ROW_BLOCKS: blocks, SHEET_URL: sheetUrl });\nreturn [{ json: { to: reviewers.join(','), subject, html_body: html, row_count: count, send_allowed: live && reviewers.length > 0 } }];"
+        "jsCode": "// Phase 4 digest builder, Phase 7 unverified line. Reference logic: scripts/notifications.js.\n// Row and email templates mirrored from templates/reviewer_digest_row.html\n// and templates/reviewer_digest_email.html. Zero matching rows returns []\n// so no empty digest is ever sent. Settings come from $('Digest Settings')\n// because the Daily trigger execution never runs the Config node.\nconst ROW_TEMPLATE = `<tr>\n  <td style=\"padding:14px 16px;background-color:#f9fafb;border-radius:8px;border-left:4px solid {{ROW_ACCENT_COLOR}};\">\n    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n      <tr>\n        <td>\n          <p style=\"margin:0 0 2px;color:#1f2937;font-size:14px;font-weight:600;\">{{DEVELOPER_NAME}} &middot; {{ORGANIZATION}}</p>\n          <p style=\"margin:0;color:#6b7280;font-size:12px;\">{{PROJECT_TYPE}} &middot; Ref {{APPLICATION_ID}}</p>\n        </td>\n        <td align=\"right\" valign=\"top\">\n          <span style=\"display:inline-block;background-color:{{BADGE_COLOR}};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;\">{{BADGE_TEXT}}</span>\n        </td>\n      </tr>\n      <tr>\n        <td colspan=\"2\" style=\"padding-top:8px;\">\n          <p style=\"margin:0;color:#374151;font-size:13px;line-height:1.5;\">{{REASON_SUMMARY}}</p>\n        </td>\n      </tr>\n    </table>\n  </td>\n</tr>\n<tr><td style=\"height:10px;line-height:10px;font-size:0;\">&nbsp;</td></tr>`;\nconst EMAIL_TEMPLATE = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{{SUBJECT}}</title>\n</head>\n<body style=\"margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;\">\n  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#f4f5f7;padding:32px 0;\">\n    <tr>\n      <td align=\"center\">\n        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);\">\n          <tr>\n            <td style=\"background-color:#1f2937;padding:28px 32px;\">\n              <p style=\"margin:0;color:#ffffff;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.85;\">Clean Energy Developer Vetting</p>\n              <h1 style=\"margin:8px 0 0;color:#ffffff;font-size:22px;font-weight:700;\">{{ROW_COUNT}} application{{PLURAL_S}} awaiting review</h1>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:24px 32px 8px;\">\n              <p style=\"margin:0 0 20px;color:#374151;font-size:14px;line-height:1.6;\">Daily digest of applications currently Pending Review that failed eligibility, need review, or scored High risk. Open the tracker to act.</p>\n            </td>\n          </tr>\n          {{UNVERIFIED_LINE}}\n          <tr>\n            <td style=\"padding:0 32px 24px;\">\n              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n                {{ROW_BLOCKS}}\n              </table>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:0 32px 28px;\">\n              <a href=\"{{SHEET_URL}}\" style=\"display:inline-block;background-color:#1f2937;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 20px;border-radius:6px;\">Open the tracker</a>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\nfunction escapeHtml(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\nfunction fillTemplate(t, values) { let out = String(t); for (const k of Object.keys(values)) out = out.split('{{' + k + '}}').join(String(values[k] ?? '')); return out; }\nconst cfg = $('Digest Settings').first().json;\nconst reviewers = Array.isArray(cfg.REVIEWER_EMAILS) ? cfg.REVIEWER_EMAILS.map((s) => String(s || '').trim()).filter(Boolean) : [];\nconst live = cfg.NOTIFICATIONS_LIVE === true || String(cfg.NOTIFICATIONS_LIVE || '').trim().toUpperCase() === 'TRUE';\nconst sheetUrl = 'https://docs.google.com/spreadsheets/d/' + String(cfg.SHEET_ID || '') + '/edit';\nlet rows = [];\ntry { rows = $('Filter Digest Rows').all().map((i) => i.json); } catch (e) { rows = []; }\nif (!rows.length) return [];\nconst blocks = rows.map((j) => {\n  const isHigh = String(j.risk_level || '').trim() === 'High';\n  const badge = isHigh ? { text: 'High risk', color: '#dc2626' } : (String(j.eligibility_result || '').trim() === 'Needs Review' ? { text: 'Needs review', color: '#d97706' } : { text: 'Fail', color: '#d97706' });\n  const elig = String(j.eligibility_reason || '').trim();\n  const risk = String(j.risk_reason || '').trim();\n  const summary = (isHigh && risk) ? (elig ? elig + '; ' + risk : risk) : elig;\n  return fillTemplate(ROW_TEMPLATE, { ROW_ACCENT_COLOR: badge.color, BADGE_COLOR: badge.color, BADGE_TEXT: badge.text, DEVELOPER_NAME: escapeHtml(j.developer_name), ORGANIZATION: escapeHtml(j.organization), PROJECT_TYPE: escapeHtml(j.project_type), APPLICATION_ID: escapeHtml(j.application_id), REASON_SUMMARY: escapeHtml(summary) });\n}).join('');\nconst count = rows.length;\nconst subject = count + ' application' + (count === 1 ? '' : 's') + ' awaiting review - Clean Energy Developer Vetting digest';\nconst unverifiedCount = $('Filter Unverified Reviewer Rows').all().length;\nconst unverifiedText = unverifiedCount > 0\n  ? (unverifiedCount + ' approval decision' + (unverifiedCount === 1 ? '' : 's') + ' in the last 24 hours came from an unrecognized reviewer and should be double-checked.')\n  : '';\nconst unverifiedLine = unverifiedText\n  ? ('<tr><td style=\"padding:0 32px 8px;\"><p style=\"margin:0 0 12px;color:#92400e;font-size:14px;line-height:1.6;\">' + escapeHtml(unverifiedText) + '</p></td></tr>')\n  : '';\nconst html = fillTemplate(EMAIL_TEMPLATE, { SUBJECT: subject, ROW_COUNT: String(count), PLURAL_S: count === 1 ? '' : 's', ROW_BLOCKS: blocks, UNVERIFIED_LINE: unverifiedLine, SHEET_URL: sheetUrl });\nreturn [{ json: { to: reviewers.join(','), subject, html_body: html, row_count: count, unverified_count: unverifiedText ? unverifiedCount : 0, send_allowed: live && reviewers.length > 0 } }];"
       }
     },
     {
@@ -179,6 +180,50 @@
           "name": "Gmail account"
         }
       }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Audit Log"
+        },
+        "options": {}
+      },
+      "id": "1643cfcf-0ab9-4714-aba9-39be673d2794",
+      "name": "Read Audit Log for Digest",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        -160
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4Ief3qBET4FmcAo9",
+          "name": "ayosmart Sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase 7. Reference logic: scripts/notifications.js (filterUnverifiedReviewerRows).\n// Approval rows with decision_source exactly \"Human (unverified reviewer)\"\n// whose timestamp is inside the trailing 24 hours of this run.\nconst rows = $input.all().map((i) => i.json);\nconst end = $now;\nconst start = end.minus({ hours: 24 });\nfunction parseTs(value) {\n  if (value == null || String(value).trim() === '') return null;\n  if (typeof value === 'object' && typeof value.toMillis === 'function') return value;\n  const iso = DateTime.fromISO(String(value));\n  if (iso.isValid) return iso;\n  const fixed = DateTime.fromISO(String(value).trim().replace(' ', 'T'));\n  if (fixed.isValid) return fixed;\n  const js = new Date(value);\n  if (!Number.isNaN(js.getTime())) return DateTime.fromJSDate(js);\n  return null;\n}\nconst kept = [];\nfor (const r of rows) {\n  if (String(r.stage || '').trim().toLowerCase() !== 'approval') continue;\n  if (r.decision_source !== 'Human (unverified reviewer)') continue;\n  const ts = parseTs(r.timestamp);\n  if (!ts) continue;\n  if (ts < start || ts > end) continue;\n  kept.push({ json: r });\n}\nconsole.log('Filter Unverified Reviewer Rows: ' + kept.length);\nreturn kept;"
+      },
+      "id": "ba67792d-2a30-491a-8c1d-0acdaddd56f3",
+      "name": "Filter Unverified Reviewer Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -160
+      ]
     }
   ],
   "connections": {
@@ -208,7 +253,7 @@
       "main": [
         [
           {
-            "node": "Read Applications for Digest",
+            "node": "Read Audit Log for Digest",
             "type": "main",
             "index": 0
           }
@@ -253,6 +298,22 @@
         [
           {
             "node": "Send Digest Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Audit Log for Digest": {
+      "main": [
+        [
+          {
+            "node": "Filter Unverified Reviewer Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Applications for Digest",
             "type": "main",
             "index": 0
           }

@@ -1,10 +1,10 @@
 /**
- * Phase 5: centralized Settings tab fold logic, extended in Phase 6.
- * Reference logic for the Config (main workflow) Code node. Digest
- * Settings intentionally stays on the Phase 5 fold (digest never OCRs,
- * so it never reads the OCR keys). The Config node inlines a copy of
- * foldSettings (it cannot require() this file). Re-sync the node when
- * this file changes.
+ * Phase 5: centralized Settings tab fold logic, extended in Phase 6 and
+ * Phase 7. Reference logic for the Config (main workflow) Code node.
+ * Digest Settings intentionally stays on the Phase 5 fold. It never
+ * reads the OCR keys, and it does not fold REQUIRE_VERIFIED_REVIEWER.
+ * The Config node inlines a copy of foldSettings (it cannot require()
+ * this file). Re-sync the node when this file changes.
  */
 
 const NUMERIC_KEYS = [
@@ -21,6 +21,7 @@ const BOOLEAN_KEYS = [
   'APPLICANT_EMAIL_CC_REVIEWERS',
   'NOTIFICATIONS_LIVE',
   'OCR_ENABLED',
+  'REQUIRE_VERIFIED_REVIEWER',
 ];
 
 const STRING_KEYS = ['SHEET_ID', 'TEST_APPLICATION_ID', 'OCR_LANGUAGE'];
@@ -40,6 +41,7 @@ const DEFAULTS = {
   OCR_ENABLED: false,
   OCR_LANGUAGE: 'eng',
   OCR_MAX_FILE_BYTES: 1048576,
+  REQUIRE_VERIFIED_REVIEWER: false,
 };
 
 function toBool(value) {

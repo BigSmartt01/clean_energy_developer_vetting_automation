@@ -38,7 +38,7 @@ check('reviewers comma string splits and trims',
   JSON.stringify(s.REVIEWER_EMAILS));
 check('sheet id and test id passthrough', s.SHEET_ID === '1_1ShmXRxPUj-cZY1ZoiWr-iK9NwUq2bypWFFs-VlWmg'
   && s.TEST_APPLICATION_ID === '9f58adc9-79fb-4903-b189-381a9492a7e6');
-check('flat shape keeps all 14 keys (11 Phase 5 + 3 OCR)', Object.keys(s).sort().join(',') === Object.keys(DEFAULTS).sort().join(','),
+check('flat shape keeps all 15 keys (11 Phase 5 + 3 OCR + reviewer flag)', Object.keys(s).sort().join(',') === Object.keys(DEFAULTS).sort().join(','),
   Object.keys(s).sort().join(','));
 
 // Missing keys fall back to defaults, never undefined.
@@ -71,6 +71,13 @@ check('missing OCR keys fall back to disabled defaults',
   sparse.OCR_ENABLED === false && sparse.OCR_LANGUAGE === 'eng' && sparse.OCR_MAX_FILE_BYTES === 1048576,
   JSON.stringify({ a: sparse.OCR_ENABLED, b: sparse.OCR_LANGUAGE, c: sparse.OCR_MAX_FILE_BYTES }));
 check('OCR_MAX_FILE_BYTES falls back on garbage', foldSettings([{ key: 'OCR_MAX_FILE_BYTES', value: 'abc' }]).OCR_MAX_FILE_BYTES === 1048576);
+
+// Phase 7: flag is folded and defaults FALSE. Nothing in this phase reads it to block.
+check('REQUIRE_VERIFIED_REVIEWER absent falls back to false', sparse.REQUIRE_VERIFIED_REVIEWER === false);
+check('REQUIRE_VERIFIED_REVIEWER TRUE folds to true',
+  foldSettings([{ key: 'REQUIRE_VERIFIED_REVIEWER', value: 'TRUE' }]).REQUIRE_VERIFIED_REVIEWER === true);
+check('REQUIRE_VERIFIED_REVIEWER FALSE string folds to false',
+  foldSettings([{ key: 'REQUIRE_VERIFIED_REVIEWER', value: 'FALSE' }]).REQUIRE_VERIFIED_REVIEWER === false);
 
 if (failures) {
   console.error(failures + ' CHECK(S) FAILED');

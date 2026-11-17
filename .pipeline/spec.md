@@ -1,62 +1,66 @@
-# Pipeline spec: Phase 6 OCR fallback for scanned PDFs
+# Pipeline spec: Phase 7 reviewer identity
 
-Working copy. Durable record: `docs/phase6_ocr.md`. On conflict the docs file wins.
+Working copy of docs/phase7_reviewer_identity_spec.md (revised 2026-11-12). On conflict the docs file wins.
 
-## Scope
+# Phase 7: Reviewer Identity Validation
 
-Fetch path only. Per-document OCR fallback after Normalize, gated by
-`OCR_ENABLED` plus `isPdf`, `ocrEligible` (docOk false, OCR-worthy note,
-byte size fits cap). No new sheet columns, no new audit stages, no digest,
-applicant, approval, eligibility, or risk rule changes. No status writes.
+Date: 2026-11-12 (revised after Claude Code review, gaps closed)
+Author: Claude Desktop (junior architect)
+Status: ready for build
 
-1. New nodes on the main workflow (`906t7WmLpmNY2SuW`): `Needs OCR?` (IF)
-   after Normalize, `OCR Request` (HTTP POST to OCR.space, multipart PDF
-   bytes, credential-held key), `OCR Normalize` (Code, parses OCR JSON,
-   50-char floor, 12000 cap, sets `docSource` ocr), `Merge OCR Results`
-   (append merge back into Aggregate Docs).
-2. `Config` fold extended with `OCR_ENABLED` (bool, default false),
-   `OCR_LANGUAGE` (string, default eng), `OCR_MAX_FILE_BYTES` (number,
-   default 1048576). Ships disabled. `Digest Settings` intentionally
-   untouched (digest never OCRs; the durable `docs/phase6_ocr.md` overrides
-   the earlier byte-comparability note on this point).
-3. Reference logic in `scripts/settings.js` plus `scripts/ocrRouting.js`
-   (`needsOcr` truth table, `parseOcrResponse`, eligibility helper);
-   checks in `scripts/settings.check.mjs` and
-   `scripts/ocrRouting.check.mjs`.
-4. OCR output writes the same pipeline fields and sheet columns. Audit
-   extraction detail gains an OCR provenance suffix when OCR rescued docs.
-   Reference in `scripts/riskScoring.js`, node `Build Audit Rows` updated
-   identically.
+## Why this phase
 
-## Predicate placement (tightened from draft)
+Every handoff since Phase 3 has carried the same unresolved line: `reviewed_by` is spoofable free text. With Phase 6 closed, this is the clearest remaining gap in a governance-first system, since it sits directly under the audit log's credibility. This phase adds no new automated decision-making. It strengthens the record of an existing human decision. Human-only status changes, written reasons, no silent drops: unchanged.
 
-The durable spec lists six checks. Implementation consolidates: Normalize
-computes `ocrEligible` (docOk false, OCR-worthy note, size fits) via the
-unit-tested helper; `Needs OCR?` is a 3-condition AND of booleans
-(`OCR_ENABLED`, `isPdf`, `ocrEligible`). Same six checks, fewer novel IF
-operators. Recorded in `.pipeline/changes.md`.
+## Design
 
-## Credential (Ayodele step)
+### 1. Validation in the approval gate
 
-`OCR Request` uses generic header auth; the OCR.space key lives in an n8n
-`httpHeaderAuth` credential (header `apikey`) Ayodele creates and attaches
-in the n8n UI. No key in Settings, repo, or node params. Node ships with
-no credential attached; with `OCR_ENABLED` false nothing reaches it.
+`Filter Unlogged Approvals` reads `REVIEWER_EMAILS` via `$('Config').first().json.REVIEWER_EMAILS` (Config already runs earlier in the same execution chain for every row that reaches the approval branch). Compare `reviewed_by` against the list, both sides trimmed and lowercased.
 
-## Test plan
+- Match: unchanged from today. `decision_source: "Human"`.
+- No match, including blank: still log, never drop. `decision_source: "Human (unverified reviewer)"`.
 
-- Local: `node scripts/settings.check.mjs` (Phase 6 assertions),
-  `node scripts/ocrRouting.check.mjs` (routing truth table plus OCR
-  response parsing), regression suites (approvalGate, notifications 18/18,
-  riskScoring with provenance assertion). All must print ALL PASS.
-- Live no-regression: manual execution with `OCR_ENABLED` unset (false) —
-  fold carries the three new keys at defaults, zero items route to OCR,
-  approval branch idempotent no-op.
-- Ayodele follow-up (blocks final sign-off, not the build): add the three
-  Settings rows, attach the OCR.space credential, create the scanned-PDF
-  fixture row, run TEST_MODE against it, report in prompt.txt.
+Exact strings:
 
-## Status
+- Blank `reviewed_by`: `detail` = `status set to {status} by (reviewer not recorded) — unverified`. This keeps the exact existing phrase for the blank case (see the live Audit Log row from 2026-11-09) and appends the unverified marker rather than inventing new wording. `notes` = empty string.
+- Non-blank mismatch: `detail` = `status set to {status} by '{reviewed_by}' — unverified (not in REVIEWER_EMAILS)`. `notes` = the raw typed value, unprefixed, exactly as entered.
+- Match: unchanged, whatever `detail`/`notes` pattern the approval gate already produces today for a recognized reviewer.
 
-Spec approved by senior architect; build authorized by Ayodele 2026-11-09.
-Desktop reviews on return.
+### 2. Audit Log dropdown, already done
+
+The `decision_source` column had a strict `ONE_OF_LIST` validation of `AI`/`System`/`Human`. I updated it directly (`F2:F1007` on the live tracker) to add `Human (unverified reviewer)` as a fourth allowed value. No sheet step needed from you for this; it's done and confirmed live.
+
+### 3. Settings
+
+`REQUIRE_VERIFIED_REVIEWER`, boolean, default FALSE, already added to the Settings tab (row 16) and should be folded into the main workflow's `Config` node the same way the other booleans are (`toBool`, default FALSE if absent). This phase does not read or act on this flag anywhere, it exists only as the plumbing for a later, separate enforcement decision. Digest Settings (the separate digest workflow's own settings fold) does not need this key.
+
+Update `scripts/settings.js`, `scripts/approvalGate.js`, and their check suites to match: `approvalGate.js` gets the whitelist-comparison logic and the exact strings above, with new test cases for match, blank, and mismatch.
+
+### 4. Digest count, resolved: option A
+
+Going with your recommendation. The digest's existing fold (`Filter Digest Rows`) only reads current `Applications` rows with `status === 'Pending Review'`, which a decided (Approved/Rejected) row is not, so it structurally cannot surface this. The Audit Log is the right system of record to read instead, since that's exactly what this phase is hardening.
+
+Add to the digest workflow (`ffTWNQYrR3USshti`):
+
+- New node `Read Audit Log for Digest` (Google Sheets, same spreadsheet, `Audit Log` tab), placed in parallel with `Read Applications for Digest`, reading right after `Digest Settings`.
+- New Code node `Filter Unverified Reviewer Rows`: keep rows where `stage === 'approval'`, `decision_source === 'Human (unverified reviewer)'`, and `timestamp` falls within the trailing 24 hours of the digest's own run time (`$now.minus({hours: 24})` to `$now`). This is a trailing window, not "since last digest run", since nothing currently tracks a last-run timestamp; 24 hours matches the daily cadence closely enough and keeps the logic simple.
+- `Build Digest Email` reads the count via `$('Filter Unverified Reviewer Rows').all().length`, same pattern it already uses for `$('Filter Digest Rows').all()`. Add one line to the email body only when the count is nonzero, e.g. `{{count}} approval decision{{s}} in the last 24 hours came from an unrecognized reviewer and should be double-checked.` No line at all when the count is zero, not a "0 unverified" line.
+- Update `scripts/notifications.js` with the new helper (count/format the line) and extend its check suite with a nonzero case and a zero case.
+
+### 5. Applicant notification
+
+`Build Applicant Email` ignores all of this. No copy change, no gating change. This phase is about the audit record, not about gating or altering communication.
+
+### 6. Test plan, with sandboxing
+
+The approval branch ignores `is_sample` and `TEST_MODE` by design, so these tests write real Audit Log rows and one of them sends a real email. Sandbox accordingly, on dedicated test application IDs created for this phase (not `ocr-fixture-001`, which Phase 6 already uses):
+
+1. Known reviewer, `NOTIFICATIONS_LIVE` set FALSE for this run: set `reviewed_by` to one of the two `REVIEWER_EMAILS` addresses, approve. Assert `decision_source: "Human"`, unchanged detail pattern, `send_allowed: false` on the applicant email builder, and confirm the audit row anyway (the audit log write doesn't depend on `NOTIFICATIONS_LIVE`).
+2. Unverified reviewer, arbitrary string, `NOTIFICATIONS_LIVE` TRUE, the one live-send check in this test plan: approve a fresh test row. Assert `decision_source: "Human (unverified reviewer)"`, `notes` holds the raw string, `detail` matches the mismatch string above, and confirm the applicant still actually receives their decision email.
+3. Blank reviewer, `NOTIFICATIONS_LIVE` FALSE: same as test 1's sandboxing, confirm the blank-case string and `send_allowed: false`.
+4. Digest: with at least one `"Human (unverified reviewer)"` Audit Log row inside the trailing 24 hours, trigger the digest manually. Confirm the new line appears with the correct count. Re-run (or reason about a window with zero qualifying rows) and confirm the line is absent.
+
+## Scope boundary, restated
+
+Human-only status changes, written reasons for every decision, no silent drops, cheap checks before AI/OCR spend, build only what's scoped here. This phase changes none of those constraints. It adds one new read-only classification to an existing human decision, and one new read-only count to the digest. Nothing here lets the workflow set or override a human decision.

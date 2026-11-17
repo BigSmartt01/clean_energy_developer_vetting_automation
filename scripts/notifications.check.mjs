@@ -8,6 +8,8 @@ const {
   buildApplicantReason,
   buildApplicantEmail,
   filterDigestRows,
+  unverifiedReviewerLine,
+  filterUnverifiedReviewerRows,
   badgeFor,
   reasonSummaryFor,
   buildDigestEmail,
@@ -116,7 +118,9 @@ check('digest of 3 rows has plural subject, 3 blocks, sheet link, no tokens left
   && digest.html.includes('3 applications awaiting review')
   && (digest.html.match(/High risk|Needs review|Fail/g) || []).length >= 3
   && digest.html.includes('https://example.test/sheet')
-  && !digest.html.includes('{{'));
+  && !digest.html.includes('{{')
+  && !digest.html.includes('unrecognized reviewer')
+  && digest.unverified_count === 0);
 const single = buildDigestEmail(
   [{ application_id: 'A1', developer_name: 'Dev', organization: 'Org', project_type: 'Solar', eligibility_result: 'Fail', eligibility_reason: 'r', risk_level: 'Medium', risk_reason: '' }],
   rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings);
@@ -147,5 +151,40 @@ check('empty reviewer list blocks the digest send',
   buildDigestEmail(
     [{ application_id: 'A1', developer_name: 'Dev', organization: 'Org', project_type: 'Solar', eligibility_result: 'Fail', eligibility_reason: 'r', risk_level: 'Medium', risk_reason: '' }],
     rowTemplate, digestTemplate, 'https://example.test/sheet', { REVIEWER_EMAILS: [], NOTIFICATIONS_LIVE: true, SHEET_ID: 'x' }).send_allowed === false);
+
+// 19-22. Phase 7 unverified-reviewer line. Omitted or zero count adds no line.
+// A positive count adds one sentence. Empty digest rows still return null.
+const oneRow = [{ application_id: 'A1', developer_name: 'Dev', organization: 'Org', project_type: 'Solar', eligibility_result: 'Fail', eligibility_reason: 'r', risk_level: 'Medium', risk_reason: '' }];
+const pluralLine = buildDigestEmail(oneRow, rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 2);
+check('nonzero unverified count adds the plural line',
+  pluralLine.unverified_count === 2
+  && pluralLine.html.includes('2 approval decisions in the last 24 hours came from an unrecognized reviewer and should be double-checked.')
+  && !pluralLine.html.includes('{{'));
+const singularLine = buildDigestEmail(oneRow, rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 1);
+check('unverified count of 1 uses the singular line',
+  singularLine.html.includes('1 approval decision in the last 24 hours came from an unrecognized reviewer and should be double-checked.')
+  && !singularLine.html.includes('1 approval decisions'));
+const zeroLine = buildDigestEmail(oneRow, rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 0);
+check('zero unverified count adds no line',
+  zeroLine.unverified_count === 0 && !zeroLine.html.includes('unrecognized reviewer'));
+check('empty digest still returns null when an unverified count is passed',
+  buildDigestEmail([], rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 4) === null);
+check('unverified line helper is empty at zero and singular at one',
+  unverifiedReviewerLine(0) === '' && unverifiedReviewerLine(1).indexOf('1 approval decision in') === 0);
+
+const now = new Date('2026-11-17T12:00:00.000Z');
+const hour = 60 * 60 * 1000;
+const auditSample = [
+  { stage: 'approval', decision_source: 'Human (unverified reviewer)', timestamp: new Date(now.getTime() - hour).toISOString(), application_id: 'in' },
+  { stage: ' Approval ', decision_source: 'Human (unverified reviewer)', timestamp: new Date(now.getTime() - (23 * hour)).toISOString(), application_id: 'edge' },
+  { stage: 'approval', decision_source: 'Human (unverified reviewer)', timestamp: new Date(now.getTime() - (24 * hour)).toISOString(), application_id: 'bound' },
+  { stage: 'approval', decision_source: 'Human (unverified reviewer)', timestamp: new Date(now.getTime() - (24 * hour) - 1).toISOString(), application_id: 'old' },
+  { stage: 'approval', decision_source: 'Human', timestamp: new Date(now.getTime() - hour).toISOString(), application_id: 'known' },
+  { stage: 'extraction', decision_source: 'Human (unverified reviewer)', timestamp: new Date(now.getTime() - hour).toISOString(), application_id: 'extract' },
+  { stage: 'approval', decision_source: 'Human (unverified reviewer)', timestamp: 'not-a-date', application_id: 'bad' },
+];
+const unverifiedKept = filterUnverifiedReviewerRows(auditSample, now).map((r) => r.application_id);
+check('unverified filter keeps trailing 24h approval rows only',
+  JSON.stringify(unverifiedKept) === JSON.stringify(['in', 'edge', 'bound']));
 
 console.log('ALL PASS (' + n + ' assertions)');

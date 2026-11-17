@@ -58,9 +58,33 @@ function needsOcr(item, settings) {
 }
 
 // Parses an OCR.space response body into { ok, text } or { ok, note }.
-// Never throws; every failure mode becomes a named UNREADABLE note.
-function parseOcrResponse(body) {
-  let r = body;
+// Accepts either the bare OCR.space object or the fullResponse envelope
+// ({ statusCode, headers, body } with a legacy `data` fallback) that
+// `OCR Request` emits with fullResponse true. Never throws; every failure
+// mode becomes a named UNREADABLE note.
+function parseOcrResponse(input) {
+  let r = input;
+  // Unwrap the HTTP envelope first, mirroring the live `OCR Normalize` node:
+  // json.body first, then json.data, then the whole item.
+  if (r && typeof r === 'object' && !Array.isArray(r)
+      && r.ParsedResults === undefined && r.IsErroredOnProcessing === undefined
+      && (r.body !== undefined || r.data !== undefined || r.statusCode !== undefined
+        || r.error !== undefined || r.downloadError !== undefined)) {
+    const err = r.error || r.downloadError;
+    if (err) {
+      const msg = (err && err.message) || err;
+      return { ok: false, note: 'OCR request failed: ' + String(msg) };
+    }
+    const status = Number(r.statusCode);
+    if (Number.isFinite(status) && status >= 400) {
+      return { ok: false, note: 'OCR HTTP ' + status + (status === 401 ? ' (missing or rejected key)' : '') };
+    }
+    r = r.body !== undefined ? r.body : (r.data !== undefined ? r.data : r);
+  } else if (r && typeof r === 'object' && !Array.isArray(r) && (r.error || r.downloadError)) {
+    const err = r.error || r.downloadError;
+    const msg = (err && err.message) || err;
+    return { ok: false, note: 'OCR request failed: ' + String(msg) };
+  }
   if (typeof r === 'string') {
     try {
       r = JSON.parse(r);

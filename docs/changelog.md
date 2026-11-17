@@ -2,6 +2,51 @@
 
 Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs, or agent convention is recorded here.
 
+## 2026-11-17
+
+### Phase 7 reviewer identity built
+
+- The digest was not merged into the vetting workflow. `workflows/Clean Energy Developer Vetting - Digest.json` is still its own file. It was not deleted.
+- `OCR Request` on live workflow `NzjcKy4ZouLcH6Sx` now uses Header Auth credential `OCR.space` (`tYxp4RLkVpuFSokV`, type `httpHeaderAuth`). The key stays in n8n. It is not in the repo, Settings, or node parameters.
+- `Config` folds `REQUIRE_VERIFIED_REVIEWER` (boolean, default FALSE) and does not read it. `Digest Settings` does not fold it. Reference: `scripts/settings.js`.
+- `Filter Unlogged Approvals` reads `REVIEWER_EMAILS` from `$('Config')`, trim and case-insensitive. Match stays `decision_source` `Human` with the existing detail, including an optional note. Blank `reviewed_by` and any other miss stay logged as `Human (unverified reviewer)`. Blank detail keeps `(reviewer not recorded)` and adds the unverified marker, with empty notes. A typed miss quotes the trimmed value in detail and stores the raw typed value in notes. Reference: `scripts/approvalGate.js`. `Build Applicant Email` is unchanged. Status writes stay human-only.
+- Digest workflow recreated on this n8n as `zPS4EmUK5HU98MhE`, inactive. `Read Audit Log for Digest` runs right after `Digest Settings` (`alwaysOutputData`, `executeOnce`) and fans out to `Filter Unverified Reviewer Rows`, then `Read Applications for Digest` (`executeOnce`). `Build Digest Email` adds one line only when that filter's length is above zero. An empty `Filter Digest Rows` still returns no email. Live Sheets and Gmail credentials are the ones on this instance. The repo JSON still names the old credential ids, same as the main workflow file.
+- Local checks: settings 21, approval gate 15, notifications 24. All pass. Live approval tests were not run.
+
+### Main workflow restored on the new n8n instance
+
+- The n8n MCP now points at `https://lawana-genial-scarlette.ngrok-free.dev`. That instance had only Scholarship Tracker. The Clean Energy JSON import left no workflow.
+- Recreated `Clean Energy Developer Vetting` as workflow `NzjcKy4ZouLcH6Sx` from `workflows/Clean Energy Developer Vetting.json`. 38 nodes, 41 edges, and the 4 node groups match the repo. Node parameters match. It is inactive.
+- Credentials were remapped to ones that exist on this instance: Google Sheets `Google Sheets account`, Gmail `Gmail account`, Anthropic `Anthropic account`. `OCR Request` still has no header credential. Repo JSON was not rewritten.
+- This n8n flags `Extract Document Fields` message role `system` because it wants an expression. The saved value is still the repo literal so the graph stays the same.
+
+## 2026-11-12
+
+### Phase 7 spec: digest count unblocked (Desktop reply, no build)
+
+- Answered Claude CLI's Phase 7 review in `grok.md` in place of Claude Desktop. Choice A: digest counts Audit Log approval rows from the last 24 hours with `decision_source` `Human (unverified reviewer)`, via a new `Read Audit Log for Digest` node in series before `Build Digest Email`. `Filter Digest Rows` cannot supply that count.
+- Revised `docs/phase7_reviewer_identity_spec.md` with the digest wiring, exact match/mismatch/blank strings, Config-only `REQUIRE_VERIFIED_REVIEWER` default FALSE, applicant builder unchanged, sheet dropdown step, and test sandbox (`NOTIFICATIONS_LIVE` false on runs 1 and 3, dedicated non-sample ids). `.pipeline/spec.md` left untouched.
+- Live Settings read: `REQUIRE_VERIFIED_REVIEWER` absent, `REVIEWER_EMAILS` the two known addresses, `OCR_ENABLED` FALSE, `NOTIFICATIONS_LIVE` TRUE. No workflow edit.
+
+### Reference sync: parseOcrResponse handles the fullResponse envelope
+
+- `scripts/ocrRouting.js` `parseOcrResponse` now unwraps the `fullResponse` envelope (`json.body` first, then `json.data`) and maps `statusCode >= 400` and request errors to named notes, mirroring the live `OCR Normalize` node. Bare OCR.space bodies still parse as before.
+- `scripts/ocrRouting.check.mjs` grew 6 envelope assertions (body, string body, legacy data, 401, 500, request error). Suite is now 32 checks, ALL PASS. Settings 18 and riskScoring suites still PASS. Live graph untouched; no re-import needed. Fixture run still pending Ayodele.
+
+### Phase 6 OCR blockers rechecked live (no further code change)
+
+- Rechecked live workflow `906t7WmLpmNY2SuW` (updatedAt 2026-11-10T12:05:46.486Z) against repo commit `d2b90d4` on `phase6-ocr-fix`. Both blockers from the 2026-11-10 review are patched in the graph. Findings in `grok.md`.
+- `Extract PDF Text` now has `keepSource: both` live and in the repo. `OCR Normalize` reads `json.body` first, names HTTP 4xx, and pairs with `$('Needs OCR?').all(0)`. Code of those two nodes is byte-identical live vs repo. `OCR Request` retry is 2. A Header Auth credential is attached live only.
+- Execution 243 (manual, success) folded `OCR_ENABLED` true from Settings, then `Select Unprocessed` emitted zero items. The fetch path, OCR branch, and `Merge OCR Results` still have not run. Live merge parameters remain `{}` against the repo `{mode: append}`. `scripts/ocrRouting.js` still parses a bare OCR.space body.
+
+## 2026-11-10
+
+### Phase 6 OCR review (no workflow change)
+
+- Reviewed the Phase 6 branch against `docs/phase6_ocr.md`, `workflows/Clean Energy Developer Vetting.json`, and live workflow `906t7WmLpmNY2SuW` (updatedAt 2026-11-10T09:11:28.647Z, 41 nodes, active false). Findings are in `grok.md`. No node, script, or sheet edit in this pass.
+- Two blockers: `Extract PDF Text` has empty options, so it drops input JSON (`isPdf`, `_byteLength`, `originalUrl`) and unsets binary `data` before `Normalize Doc Text` computes `ocrEligible`. `OCR Request` sets `fullResponse` true, and `OCR Normalize` reads `json.data` or the whole item and never `json.body`, so a real OCR.space payload is classified as no text. `scripts/ocrRouting.check.mjs` parses a bare body, so those checks stay green.
+- Execution 240 (2026-11-09, success) is still the latest run. It returned zero unprocessed rows and never reached `Merge OCR Results`. Live canvas has drifted from the repo since the "post-sync diff zero" note: 3 section stickies, 8 node groups against the repo's 4, `Merge OCR Results` parameters empty live versus `{mode: append}` in the repo, and the language field's `parameterType: formData` present in the repo and absent live. Key Code nodes are still byte-identical. `OCR Request` still has no credential.
+
 ## 2026-11-09
 
 ### Phase 6 OCR fallback built (Code session, pushed live via MCP)
