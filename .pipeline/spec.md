@@ -1,66 +1,97 @@
-# Pipeline spec: Phase 7 reviewer identity
+# Pipeline spec: Phase 8 reviewer enforcement
 
-Working copy of docs/phase7_reviewer_identity_spec.md (revised 2026-11-12). On conflict the docs file wins.
+Working copy of docs/phase8_reviewer_enforcement_spec.md (revised 2026-11-18). On conflict the docs file wins.
 
-# Phase 7: Reviewer Identity Validation
+# Phase 8: Reviewer Verification Enforcement
 
-Date: 2026-11-12 (revised after Claude Code review, gaps closed)
+Date: 2026-11-18 (revised after Claude Code's 7-gap review)
 Author: Claude Desktop (junior architect)
 Status: ready for build
 
 ## Why this phase
 
-Every handoff since Phase 3 has carried the same unresolved line: `reviewed_by` is spoofable free text. With Phase 6 closed, this is the clearest remaining gap in a governance-first system, since it sits directly under the audit log's credibility. This phase adds no new automated decision-making. It strengthens the record of an existing human decision. Human-only status changes, written reasons, no silent drops: unchanged.
+`REQUIRE_VERIFIED_REVIEWER` exists since Phase 7, defaults false, and nothing reads it. This phase gives it a real, conservative effect.
+
+## Hard constraints, restated, and what changes
+
+- A human sets Approved or Rejected. Unchanged. This phase never writes `status`.
+- Every AI decision has a written reason. Unchanged, this phase touches the Human decision path only.
+- Nothing is silently dropped. An Audit Log row is always written for every genuinely new decision or reviewer-correction attempt. The one real, deliberate exception: an unresolved held decision that reruns with an unchanged signature writes nothing new, by design, see point 2.
+- Cheap checks before AI/OCR spend. Unaffected, entirely downstream of AI/OCR.
+- A phase builds only what its spec says. This phase changes the approval-gate's idempotency key (point 1) and makes one small, justified change to the digest's send condition (point 3).
+
+**What this phase changes that Phase 7 didn't:** when `REQUIRE_VERIFIED_REVIEWER` is true, an unverified decision's applicant email is held, not sent, until a verified reviewer confirms it. This is a real block on an applicant email. It is not a block on the Audit Log entry and not a block on status.
 
 ## Design
 
-### 1. Validation in the approval gate
+### 1. Dedupe key, corrected
 
-`Filter Unlogged Approvals` reads `REVIEWER_EMAILS` via `$('Config').first().json.REVIEWER_EMAILS` (Config already runs earlier in the same execution chain for every row that reaches the approval branch). Compare `reviewed_by` against the list, both sides trimmed and lowercased.
+The dedupe signature for "is this the same unresolved held attempt as before" is `application_id` + `status` + `reviewed_by` (trimmed, lowercased). Not `reviewed_by` alone: a status flip from Approved to Rejected by the same unverified reviewer is a materially different decision and must produce a new held row, not get silently absorbed into the old one.
 
-- Match: unchanged from today. `decision_source: "Human"`.
-- No match, including blank: still log, never drop. `decision_source: "Human (unverified reviewer)"`.
+`review_note` is explicitly excluded from the signature. Phase 7's unverified detail string never includes `review_note`, so a note-only edit with the same status and same unverified reviewer is not a new decision for this check, and does not write a new held row.
 
-Exact strings:
+Comparison is trimmed and lowercased on both sides, same normalization as the `REVIEWER_EMAILS` check itself. "Most recent" existing held row for a given `application_id` means the row with the maximum parsed `timestamp`, not sheet or Audit Log append order.
 
-- Blank `reviewed_by`: `detail` = `status set to {status} by (reviewer not recorded) — unverified`. This keeps the exact existing phrase for the blank case (see the live Audit Log row from 2026-11-09) and appends the unverified marker rather than inventing new wording. `notes` = empty string.
-- Non-blank mismatch: `detail` = `status set to {status} by '{reviewed_by}' — unverified (not in REVIEWER_EMAILS)`. `notes` = the raw typed value, unprefixed, exactly as entered.
-- Match: unchanged, whatever `detail`/`notes` pattern the approval gate already produces today for a recognized reviewer.
+### 2. Idempotency key changes shape, mechanics unchanged from the first draft
 
-### 2. Audit Log dropdown, already done
+- Verified reviewer, any value of `REQUIRE_VERIFIED_REVIEWER`: `stage: 'approval'`. Final. Email sends per `NOTIFICATIONS_LIVE`.
+- Unverified reviewer, `REQUIRE_VERIFIED_REVIEWER` false: `stage: 'approval'`, `decision_source: 'Human (unverified reviewer)'`. Final, byte-identical to Phase 7. Email sends per `NOTIFICATIONS_LIVE`.
+- Unverified reviewer, `REQUIRE_VERIFIED_REVIEWER` true, new signature (point 1): `stage: 'approval_held'`, `decision_source: 'Human (unverified reviewer)'`, same `detail`/`notes` strings as Phase 7's unverified case. Not final, stays eligible for re-evaluation. The item is still emitted to the builder (point 7), with `send_allowed: false` and `held_reason` set.
+- Unverified reviewer, `REQUIRE_VERIFIED_REVIEWER` true, signature unchanged from the most recent existing held row for this `application_id`: `Filter Unlogged Approvals` emits nothing at all for this application this run. No Audit Log write, no item reaches `Build Applicant Email`. Still held, silently in the sense of "no repeat log entry," never silently in the sense of "invisible": the original held row and the digest count already cover visibility.
 
-The `decision_source` column had a strict `ONE_OF_LIST` validation of `AI`/`System`/`Human`. I updated it directly (`F2:F1007` on the live tracker) to add `Human (unverified reviewer)` as a fourth allowed value. No sheet step needed from you for this; it's done and confirmed live.
+`Filter Approval Decisions` / `Filter Unlogged Approvals`'s "already logged, never revisit" check counts `stage === 'approval'` rows only. A pre-existing final `approval` row for an `application_id` blocks all future reprocessing of that id regardless of any later flag change, see point 4.
 
-### 3. Settings
+### 3. Digest must not go silent on a held-only day
 
-`REQUIRE_VERIFIED_REVIEWER`, boolean, default FALSE, already added to the Settings tab (row 16) and should be folded into the main workflow's `Config` node the same way the other booleans are (`toBool`, default FALSE if absent). This phase does not read or act on this flag anywhere, it exists only as the plumbing for a later, separate enforcement decision. Digest Settings (the separate digest workflow's own settings fold) does not need this key.
+Decided: scope the change rather than accept the limitation, since a held decision's Audit Log row plus a digest line is stated as the only visibility mechanism, and that claim is false if the digest doesn't fire at all on a day where the only actionable item is a held approval.
 
-Update `scripts/settings.js`, `scripts/approvalGate.js`, and their check suites to match: `approvalGate.js` gets the whitelist-comparison logic and the exact strings above, with new test cases for match, blank, and mismatch.
+Change `Build Digest Email`'s send condition from "send only if `Filter Digest Rows` is nonempty" to "send if `Filter Digest Rows` is nonempty, OR the unverified count is above zero, OR the held count is above zero." The existing Pending Review table in the email body is unaffected, it is simply empty on a day where it has nothing, exactly as the unverified-count line is already absent when that count is zero. This is the one place this phase touches digest logic beyond adding the second count line.
 
-### 4. Digest count, resolved: option A
+### 4. Flag-flip semantics, stated explicitly
 
-Going with your recommendation. The digest's existing fold (`Filter Digest Rows`) only reads current `Applications` rows with `status === 'Pending Review'`, which a decided (Approved/Rejected) row is not, so it structurally cannot surface this. The Audit Log is the right system of record to read instead, since that's exactly what this phase is hardening.
+- `REQUIRE_VERIFIED_REVIEWER` true to false, with an existing unresolved `approval_held` row for some `application_id`: the held row's `stage` is `approval_held`, not `approval`, so the idempotency check does not consider it logged. The next run re-evaluates that application under the now-false flag, same `reviewed_by`, same unverified status, and takes the Phase 7 path: logs final `stage: 'approval'`, `decision_source: 'Human (unverified reviewer)'`, email sends per `NOTIFICATIONS_LIVE`. This is intentional: turning enforcement off releases anything it was holding.
+- `REQUIRE_VERIFIED_REVIEWER` false to true, with an existing final `stage: 'approval'` row already logged (whether originally verified or unverified-but-final under the old default): this row already satisfies "already logged" and is never revisited, by the existing idempotency check, unchanged by this phase. Turning enforcement on has no retroactive effect. Stated here as intentional, not merely incidental to how the check happens to work.
 
-Add to the digest workflow (`ffTWNQYrR3USshti`):
+### 5. Test 5, corrected, with the exact digest string
 
-- New node `Read Audit Log for Digest` (Google Sheets, same spreadsheet, `Audit Log` tab), placed in parallel with `Read Applications for Digest`, reading right after `Digest Settings`.
-- New Code node `Filter Unverified Reviewer Rows`: keep rows where `stage === 'approval'`, `decision_source === 'Human (unverified reviewer)'`, and `timestamp` falls within the trailing 24 hours of the digest's own run time (`$now.minus({hours: 24})` to `$now`). This is a trailing window, not "since last digest run", since nothing currently tracks a last-run timestamp; 24 hours matches the daily cadence closely enough and keeps the logic simple.
-- `Build Digest Email` reads the count via `$('Filter Unverified Reviewer Rows').all().length`, same pattern it already uses for `$('Filter Digest Rows').all()`. Add one line to the email body only when the count is nonzero, e.g. `{{count}} approval decision{{s}} in the last 24 hours came from an unrecognized reviewer and should be double-checked.` No line at all when the count is zero, not a "0 unverified" line.
-- Update `scripts/notifications.js` with the new helper (count/format the line) and extend its check suite with a nonzero case and a zero case.
+No single row is both unverified-counted and held-counted; `Filter Unverified Reviewer Rows` only ever counts `stage === 'approval'` rows, `approval_held` rows are a distinct stage. The corrected test: with one application finalized unverified (`REQUIRE_VERIFIED_REVIEWER` false or already-final from before the flag flipped) and a different application currently held (`REQUIRE_VERIFIED_REVIEWER` true, unresolved), confirm both digest lines appear independently, each counting only its own stage.
 
-### 5. Applicant notification
+Held digest line, exact string, same style as Phase 7's unverified line: `{{count}} approval decision{{s}} in the last 24 hours {{is|are}} on hold pending reviewer verification.` Singular/plural the same way the unverified line already does.
 
-`Build Applicant Email` ignores all of this. No copy change, no gating change. This phase is about the audit record, not about gating or altering communication.
+### 6. Sheet validation, checked live, no step needed
 
-### 6. Test plan, with sandboxing
+Audit Log's `stage` column (column D) has no `ONE_OF_LIST` or any other data validation rule, confirmed directly against the live tracker. Unlike `decision_source` in Phase 7, there is nothing to update before `approval_held` can be written. No sheet-side action for this phase.
 
-The approval branch ignores `is_sample` and `TEST_MODE` by design, so these tests write real Audit Log rows and one of them sends a real email. Sandbox accordingly, on dedicated test application IDs created for this phase (not `ocr-fixture-001`, which Phase 6 already uses):
+### 7. Builder behavior, stated explicitly
 
-1. Known reviewer, `NOTIFICATIONS_LIVE` set FALSE for this run: set `reviewed_by` to one of the two `REVIEWER_EMAILS` addresses, approve. Assert `decision_source: "Human"`, unchanged detail pattern, `send_allowed: false` on the applicant email builder, and confirm the audit row anyway (the audit log write doesn't depend on `NOTIFICATIONS_LIVE`).
-2. Unverified reviewer, arbitrary string, `NOTIFICATIONS_LIVE` TRUE, the one live-send check in this test plan: approve a fresh test row. Assert `decision_source: "Human (unverified reviewer)"`, `notes` holds the raw string, `detail` matches the mismatch string above, and confirm the applicant still actually receives their decision email.
-3. Blank reviewer, `NOTIFICATIONS_LIVE` FALSE: same as test 1's sandboxing, confirm the blank-case string and `send_allowed: false`.
-4. Digest: with at least one `"Human (unverified reviewer)"` Audit Log row inside the trailing 24 hours, trigger the digest manually. Confirm the new line appears with the correct count. Re-run (or reason about a window with zero qualifying rows) and confirm the line is absent.
+- Dedupe-skip (point 2's last case): `Filter Unlogged Approvals` emits nothing for that application. No Audit Log write. No item reaches `Build Applicant Email`. No email item is built, held or otherwise, for this run.
+- New held decision (first attempt, or a changed signature per point 1): exactly one item reaches `Build Applicant Email`, with `send_allowed: false` and `held_reason: 'reviewer not yet verified'` set, subject and HTML built normally from the same template as any other decision (so the content exists and is correct whenever someone does look at it, it just never sends while held).
 
-## Scope boundary, restated
+### 8. Resolving a held decision (unchanged from the first draft)
 
-Human-only status changes, written reasons for every decision, no silent drops, cheap checks before AI/OCR spend, build only what's scoped here. This phase changes none of those constraints. It adds one new read-only classification to an existing human decision, and one new read-only count to the digest. Nothing here lets the workflow set or override a human decision.
+Two ways, both already possible with existing columns:
+
+- Add the reviewer's address to `REVIEWER_EMAILS` in Settings.
+- Correct `reviewed_by` on the Applications row to a value already in `REVIEWER_EMAILS`.
+
+No new column, no new sheet tab, no new Settings key beyond the one Phase 7 already added.
+
+## Test plan
+
+Sandboxed the same way as Phase 7, dedicated test application IDs, `NOTIFICATIONS_LIVE` false except where a live send is the thing under test.
+
+1. `REQUIRE_VERIFIED_REVIEWER` false, unverified reviewer: byte-identical to Phase 7, `stage: 'approval'`, email sends per `NOTIFICATIONS_LIVE`. Regression check.
+2. `REQUIRE_VERIFIED_REVIEWER` true, unverified reviewer, first attempt: `stage: 'approval_held'`, `send_allowed: false`, `held_reason` set, item still reaches the builder with correct subject/HTML, row remains eligible for re-evaluation.
+3. Same as 2, rerun with identical `application_id` + `status` + `reviewed_by` (normalized): confirm zero Audit Log writes and zero items reach the builder this run.
+4. Same as 2, then change only `review_note`, same status and reviewed_by: confirm this still counts as unchanged per point 1, same result as test 3.
+5. Same as 2, then correct `reviewed_by` to a value in `REVIEWER_EMAILS`: next run logs `stage: 'approval'`, `decision_source: 'Human'`, final, applicant email now sends.
+6. Flag flip true to false with an unresolved held row (point 4, case 1): confirm it releases on the next run exactly as Phase 7 would have handled it from the start.
+7. Digest, corrected per point 5: one application finalized unverified, a different application currently held, confirm both lines appear with correct independent counts.
+8. Digest fires on a held-only day: `Filter Digest Rows` empty, held count above zero, confirm the digest email still sends (point 3).
+
+## What this phase explicitly does not do
+
+- Does not change `status` write-back. `Update Application Row` is untouched.
+- Does not retroactively hold or release decisions already final (`stage: 'approval'`) before this phase shipped or before a flag flip, per point 4.
+- Does not add an escalation path beyond the digest line, no separate alert email for held items.
+- Does not change Phase 7's behavior at all when `REQUIRE_VERIFIED_REVIEWER` stays false.

@@ -1,5 +1,8 @@
 /**
  * Phase 4: notification builders. Deterministic, no AI.
+ * Extended in Phase 7 with the unverified-reviewer digest line and in
+ * Phase 8 with held-decision enforcement (approval_held stage, held digest
+ * line, digest sends on held-only days, applicant hold helper).
  * Reference logic for the Build Applicant Email and Build Digest Email
  * Code nodes. The node jsCode carries a copy of these functions because
  * n8n cannot import repo files at runtime. Re-sync the nodes when this
@@ -23,6 +26,8 @@ const BANNER_APPROVED_COLOR = '#16a34a';
 const BANNER_REJECTED_COLOR = '#b45309';
 const BADGE_HIGH_COLOR = '#dc2626';
 const BADGE_AMBER_COLOR = '#d97706';
+
+const HELD_REASON = 'reviewer not yet verified';
 
 function hasCapacityFail(reason) {
   return /capacity[\s\S]*below[\s\S]*minimum/i.test(String(reason || ''));
@@ -75,6 +80,13 @@ function buildApplicantEmail(row, template) {
   return { subject, html, reasonText };
 }
 
+// Phase 8: force-hold an applicant email item whose triggering decision is
+// held (stage approval_held). Any other stage returns the item unchanged.
+function applyApplicantHold(email, stage) {
+  if (String(stage || '').trim().toLowerCase() !== 'approval_held') return email;
+  return { ...email, send_allowed: false, held_reason: HELD_REASON };
+}
+
 function isSampleValue(v) {
   return v === true || v === 1 || String(v).trim().toUpperCase() === 'TRUE';
 }
@@ -117,6 +129,31 @@ function filterUnverifiedReviewerRows(rows, now) {
   });
 }
 
+function heldReviewerLine(count) {
+  const n = Math.floor(Number(count));
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return n + ' approval decision' + (n === 1 ? '' : 's') + ' in the last 24 hours ' + (n === 1 ? 'is' : 'are') + ' on hold pending reviewer verification.';
+}
+
+function heldReviewerHtml(count) {
+  const line = heldReviewerLine(count);
+  if (!line) return '';
+  return '<tr><td style="padding:0 32px 8px;"><p style="margin:0 0 12px;color:#92400e;font-size:14px;line-height:1.6;">' + escapeHtml(line) + '</p></td></tr>';
+}
+
+function filterHeldReviewerRows(rows, now) {
+  const end = now instanceof Date ? now : new Date(now);
+  const endMs = end.getTime();
+  const startMs = endMs - (24 * 60 * 60 * 1000);
+  return (Array.isArray(rows) ? rows : []).filter((row) => {
+    if (String(row.stage || '').trim().toLowerCase() !== 'approval_held') return false;
+    if (row.decision_source !== 'Human (unverified reviewer)') return false;
+    const ms = new Date(row.timestamp).getTime();
+    if (!Number.isFinite(ms)) return false;
+    return ms >= startMs && ms <= endMs;
+  });
+}
+
 function badgeFor(j) {
   if (String(j.risk_level || '').trim() === 'High') return { text: 'High risk', color: BADGE_HIGH_COLOR };
   if (String(j.eligibility_result || '').trim() === 'Needs Review') return { text: 'Needs review', color: BADGE_AMBER_COLOR };
@@ -132,8 +169,17 @@ function reasonSummaryFor(j) {
   return elig;
 }
 
-function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl, settings, unverifiedCount) {
-  if (!rows.length) return null;
+function countPositive(value) {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+// Phase 8: sends when Filter Digest Rows is nonempty OR either review count
+// is above zero, so a held-only (or unverified-only) day still fires.
+function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl, settings, unverifiedCount, heldCount) {
+  const unverified = countPositive(unverifiedCount);
+  const held = countPositive(heldCount);
+  if (!rows.length && !unverified && !held) return null;
   const reviewers = settings && Array.isArray(settings.REVIEWER_EMAILS)
     ? settings.REVIEWER_EMAILS.map((s) => String(s || '').trim()).filter(Boolean)
     : [];
@@ -154,13 +200,15 @@ function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl, settings, 
   }).join('');
   const count = rows.length;
   const subject = count + ' application' + (count === 1 ? '' : 's') + ' awaiting review - Clean Energy Developer Vetting digest';
-  const unverifiedLine = unverifiedReviewerLine(unverifiedCount);
+  const unverifiedLine = unverifiedReviewerLine(unverified);
+  const heldLine = heldReviewerLine(held);
   const html = fillTemplate(emailTemplate, {
     SUBJECT: subject,
     ROW_COUNT: String(count),
     PLURAL_S: count === 1 ? '' : 's',
     ROW_BLOCKS: blocks,
-    UNVERIFIED_LINE: unverifiedReviewerHtml(unverifiedCount),
+    UNVERIFIED_LINE: unverifiedReviewerHtml(unverified),
+    HELD_LINE: heldReviewerHtml(held),
     SHEET_URL: sheetUrl,
   });
   return {
@@ -168,7 +216,8 @@ function buildDigestEmail(rows, rowTemplate, emailTemplate, sheetUrl, settings, 
     subject,
     html,
     row_count: count,
-    unverified_count: unverifiedLine ? Math.floor(Number(unverifiedCount)) : 0,
+    unverified_count: unverifiedLine ? unverified : 0,
+    held_count: heldLine ? held : 0,
     send_allowed: live && reviewers.length > 0,
   };
 }
@@ -178,12 +227,16 @@ module.exports = {
   buildApplicantReason,
   fillTemplate,
   buildApplicantEmail,
+  applyApplicantHold,
   isSampleValue,
   isDigestRow,
   filterDigestRows,
   unverifiedReviewerLine,
   unverifiedReviewerHtml,
   filterUnverifiedReviewerRows,
+  heldReviewerLine,
+  heldReviewerHtml,
+  filterHeldReviewerRows,
   badgeFor,
   reasonSummaryFor,
   buildDigestEmail,
@@ -195,4 +248,5 @@ module.exports = {
   BANNER_REJECTED_COLOR,
   BADGE_HIGH_COLOR,
   BADGE_AMBER_COLOR,
+  HELD_REASON,
 };

@@ -28,8 +28,8 @@ Cross-tool note for this project: planner, tester, and reviewer run as Claude; c
 
 ## Stage 3: Test
 
-- Follow `.claude/agents/tester.md`: local node checks plus the manual n8n run checklist in `.pipeline/test-results.md`.
-- The n8n run itself is Ayodele clicking Execute; pause if needed and record actuals when reported.
+- Follow `.claude/agents/tester.md`: local node checks plus the n8n run checklist in `.pipeline/test-results.md`.
+- Execute the n8n runs yourself via available tools (MCP) wherever possible; pause only for steps no tool can reach, and record actuals from your own runs first.
 - Gate: `.pipeline/test-results.md` ends in TESTS PASS. On TESTS FAIL, stop and send the failure back to Stage 2.
 
 ## Stage 4: Review

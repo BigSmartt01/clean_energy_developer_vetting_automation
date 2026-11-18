@@ -84,6 +84,15 @@ to do it manually when you have the access to do it yourself. Only fall back
 to asking him if you've actually tried and hit a real access or permission
 error, and when you do, say plainly what you attempted and what failed.
 
+## Execute, test, then commit (standing rule)
+Always execute and test your own work with every tool available: local suites,
+node --check, and MCP servers including n8n. Never pause the pipeline to ask
+Ayodele to run something you can run yourself. Pause only for what you
+genuinely cannot reach, things only his own eyes or inbox can confirm (for
+example, an email landing, a click in a UI no tool reaches). Name plainly
+what you need and why. When tests confirm the build works (TESTS PASS plus
+reviewer SHIP), commit all phase changes and push.
+
 ## Naming conventions
 snake_case for all file names, folder names, and workflow/firmware variables.
 

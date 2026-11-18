@@ -10,6 +10,10 @@ const {
   filterDigestRows,
   unverifiedReviewerLine,
   filterUnverifiedReviewerRows,
+  heldReviewerLine,
+  heldReviewerHtml,
+  filterHeldReviewerRows,
+  applyApplicantHold,
   badgeFor,
   reasonSummaryFor,
   buildDigestEmail,
@@ -167,8 +171,9 @@ check('unverified count of 1 uses the singular line',
 const zeroLine = buildDigestEmail(oneRow, rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 0);
 check('zero unverified count adds no line',
   zeroLine.unverified_count === 0 && !zeroLine.html.includes('unrecognized reviewer'));
-check('empty digest still returns null when an unverified count is passed',
-  buildDigestEmail([], rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 4) === null);
+// Phase 8 point 3 supersedes the Phase 7 send condition: a count alone fires the digest.
+check('empty digest with an unverified count now builds instead of null',
+  buildDigestEmail([], rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 4) !== null);
 check('unverified line helper is empty at zero and singular at one',
   unverifiedReviewerLine(0) === '' && unverifiedReviewerLine(1).indexOf('1 approval decision in') === 0);
 
@@ -187,4 +192,54 @@ const unverifiedKept = filterUnverifiedReviewerRows(auditSample, now).map((r) =>
 check('unverified filter keeps trailing 24h approval rows only',
   JSON.stringify(unverifiedKept) === JSON.stringify(['in', 'edge', 'bound']));
 
+// Phase 8: held-reviewer line. Helper empty at zero, singular uses is.
+check('held line helper empty at zero and singular uses is',
+  heldReviewerLine(0) === '' && heldReviewerLine(1) === '1 approval decision in the last 24 hours is on hold pending reviewer verification.');
+check('held line plural uses are',
+  heldReviewerLine(3) === '3 approval decisions in the last 24 hours are on hold pending reviewer verification.');
+check('held html wraps the line and is empty at zero',
+  heldReviewerHtml(0) === '' && heldReviewerHtml(1).indexOf('on hold pending reviewer verification') > 0);
+
+// Phase 8: held filter keeps approval_held rows in the trailing window.
+const heldSample = [
+  { stage: 'approval_held', decision_source: 'Human (unverified reviewer)', timestamp: new Date(now.getTime() - hour).toISOString(), application_id: 'held-in' },
+  { stage: 'Approval_Held', decision_source: 'Human (unverified reviewer)', timestamp: new Date(now.getTime() - hour).toISOString(), application_id: 'held-case' },
+  { stage: 'approval', decision_source: 'Human (unverified reviewer)', timestamp: new Date(now.getTime() - hour).toISOString(), application_id: 'final-no' },
+  { stage: 'approval_held', decision_source: 'Human', timestamp: new Date(now.getTime() - hour).toISOString(), application_id: 'verified-no' },
+  { stage: 'approval_held', decision_source: 'Human (unverified reviewer)', timestamp: new Date(now.getTime() - (25 * hour)).toISOString(), application_id: 'held-old' },
+];
+const heldKept = filterHeldReviewerRows(heldSample, now).map((r) => r.application_id);
+check('held filter keeps trailing 24h approval_held rows only',
+  JSON.stringify(heldKept) === JSON.stringify(['held-in', 'held-case']));
+
+// Phase 8 test 7: both lines appear independently for different stages.
+const bothLines = buildDigestEmail(oneRow, rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 2, 1);
+check('digest shows unverified and held lines together',
+  bothLines.unverified_count === 2 && bothLines.held_count === 1
+  && bothLines.html.includes('came from an unrecognized reviewer')
+  && bothLines.html.includes('is on hold pending reviewer verification'));
+const heldOnlyLine = buildDigestEmail(oneRow, rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 0, 3);
+check('held count alone adds only the held line',
+  heldOnlyLine.held_count === 3 && heldOnlyLine.unverified_count === 0
+  && heldOnlyLine.html.includes('are on hold pending reviewer verification')
+  && !heldOnlyLine.html.includes('unrecognized reviewer'));
+
+// Phase 8 test 8 / point 3: digest fires on a held-only day.
+const heldOnlyDay = buildDigestEmail([], rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 0, 1);
+check('empty rows with held count still builds a digest',
+  heldOnlyDay !== null && heldOnlyDay.row_count === 0 && heldOnlyDay.held_count === 1
+  && heldOnlyDay.html.includes('is on hold pending reviewer verification')
+  && !heldOnlyDay.html.includes('{{'));
+check('empty rows with unverified count still builds a digest',
+  buildDigestEmail([], rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 2, 0) !== null);
+check('empty rows with both counts zero still returns null',
+  buildDigestEmail([], rowTemplate, digestTemplate, 'https://example.test/sheet', liveSettings, 0, 0) === null);
+
+// Phase 8 point 7: applicant hold forces send_allowed false with reason.
+const heldEmail = applyApplicantHold({ to: 'a@x.test', send_allowed: true }, 'approval_held');
+check('held stage forces send_allowed false with held_reason',
+  heldEmail.send_allowed === false && heldEmail.held_reason === 'reviewer not yet verified' && heldEmail.to === 'a@x.test');
+check('non-held stage returns the item unchanged',
+  applyApplicantHold({ to: 'a@x.test', send_allowed: true }, 'approval').send_allowed === true
+  && applyApplicantHold({ to: 'a@x.test', send_allowed: true }, 'approval').held_reason === undefined);
 console.log('ALL PASS (' + n + ' assertions)');

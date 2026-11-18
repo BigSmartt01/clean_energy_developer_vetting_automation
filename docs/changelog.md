@@ -1,6 +1,26 @@
 # Changelog
+### Phase 8 reviewer enforcement built
+
+- `REQUIRE_VERIFIED_REVIEWER` is now read, in `Filter Unlogged Approvals` only. Flag false keeps Phase 7 behavior byte-identical. Flag true holds an unverified decision as `stage: approval_held`: Audit Log row written, applicant email forced unsent with `held_reason`. Verified reviewers stay final `approval`.
+- Dedupe signature is application_id plus status plus normalized reviewed_by. A status flip by the same unverified reviewer writes a new held row. A note-only edit does not. Unchanged signature reruns emit nothing: no Audit Log write, no email item.
+- Held rows stay eligible: the already-logged check counts `stage: approval` only. Flag true to false releases unresolved held rows as final per Phase 7 rules. Flag false to true never revisits existing finals.
+- Digest gains a second independent count line for held rows in the trailing 24h with the exact spec string, plus a send-condition change: the digest now sends when Pending Review rows, the unverified count, or the held count is above zero, so held-only days still fire. New `Filter Held Reviewer Rows` node fanned out from `Read Audit Log for Digest`.
+- Reference: `scripts/approvalGate.js` (isEnforced, heldSignature, latestHeldSignature), `scripts/notifications.js` (held line, filter, hold helper, HELD_REASON), `templates/reviewer_digest_email.html` (HELD_LINE token), both workflow JSONs. Local checks: approvalGate all pass, notifications 35 assertions pass, settings pass. Live approval tests not run.
+- Do not re-import either JSON over the live workflows; the digest JSON is not on this instance. `Update Application Row` still writes Pending Review only.
 
 Newest first. Every meaningful change to workflow, Apps Script, sheet/form, docs, or agent convention is recorded here.
+
+## 2026-11-18
+
+### Main workflow recreated after a fresh n8n connection
+
+- The connected instance had only Scholarship Tracker. `NzjcKy4ZouLcH6Sx` and digest `zPS4EmUK5HU98MhE` from 2026-11-17 were not on it. UI import of the vetting JSON still produced no workflow.
+- Recreated `Clean Energy Developer Vetting` as `OSGVr45v1kgv3em7` in the personal project, unpublished. 38 nodes, 41 connections, and the 4 node groups match `workflows/Clean Energy Developer Vetting.json`. Code and sheet mappings match. `Update Application Row` still writes status `Pending Review`.
+- Schedule is every 5 minutes (`minutesInterval` 5, the node default the export had omitted). Sheet reads are explicit `operation: read`.
+- Credentials on this instance: Google Sheets `Google Sheets account` (`L5fCRi9sL44LPgms`), Gmail `Gmail account` (`ALYRy1xcNQaMAQd7`), Anthropic `Anthropic account` (`32QSFpkPzdaasyPD`). The tracker spreadsheet and tabs Applications, Audit Log, and Settings are visible to that Sheets credential.
+- `OCR Request` shipped with no credential. Ayodele then attached Header Auth `OCR.space` (`9HVuDb8ww0JyFRWd`, type `httpHeaderAuth`). The key is not in the repo. `OCR_ENABLED` still defaults false. Repo JSON was not rewritten.
+- Digest was not added. It is still a separate file, not merged into the main workflow.
+- `phase6-ocr-fix` was fast-forwarded onto `main` at `5ab3f23` and deleted. `claude.md` and `grok.md` now point the architect at that state and at the unbuilt sequel: enforcement of `REQUIRE_VERIFIED_REVIEWER`.
 
 ## 2026-11-17
 

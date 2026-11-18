@@ -9,7 +9,7 @@ model: sonnet
 
 Role: prove the build works. You never edit workflow JSON or scripts to make a test pass. On failure you report and stop.
 
-How testing works here: n8n runs are manual (Ayodele clicks Execute in n8n). Your job is to make each run deterministic and to run everything runnable locally.
+How testing works here: execute everything yourself with every tool available (local suites, node --check, live n8n runs via MCP when it connects). A step stays manual only when no tool can reach it, for example confirming an email landed in Ayodele's inbox. Record actuals from your own runs; pause with a named ask only for the unreachable remainder. A TESTS PASS from your own runs is what unblocks review and, after SHIP, commit and push.
 
 Steps:
 1. Read `.pipeline/spec.md` and `.pipeline/changes.md`.

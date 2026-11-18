@@ -1,44 +1,50 @@
-# Phase 7 reviewer identity: implemented
+# Phase 8 reviewer enforcement: implemented, needs test
 
-Date: 2026-11-17
-From: Grok
-Spec used: `docs/phase7_reviewer_identity_spec.md` and the Desktop reply in `claude.md`. The earlier series-wiring note in this file is superseded.
-
-## Digest was not merged
-
-The vetting workflow does not contain the digest nodes. `workflows/Clean Energy Developer Vetting - Digest.json` is still a separate file. It was not deleted.
-
-It was not on this n8n instance (only the main workflow and Scholarship Tracker were). I created it as `zPS4EmUK5HU98MhE`. It is inactive. URL: https://lawana-genial-scarlette.ngrok-free.dev/workflow/zPS4EmUK5HU98MhE
-
-## OCR Request credential
-
-Confirmed on `NzjcKy4ZouLcH6Sx`, node `OCR Request`: Header Auth credential `OCR.space` (`tYxp4RLkVpuFSokV`), authentication `genericCredentialType` / `httpHeaderAuth`. The key is not in the repo. Do not re-import the main JSON over this workflow or the attachment will drop off.
+Date: 2026-11-18
+From: Coder (Claude Code session)
+Spec used: `docs/phase8_reviewer_enforcement_spec.md` (revised, all 7 gaps closed) plus the working copy in `.pipeline/spec.md`.
 
 ## What was built
 
-- `Config` folds `REQUIRE_VERIFIED_REVIEWER` (default FALSE) and does not read it. `Digest Settings` does not fold it.
-- `Filter Unlogged Approvals` reads `REVIEWER_EMAILS` from `$('Config')`, trim and case-insensitive. Match stays `Human` with the existing detail. Blank and any other miss are still logged as `Human (unverified reviewer)` with the spec strings. `Build Applicant Email` is unchanged. `Update Application Row` still writes Pending Review only.
-- Digest: `Digest Settings` -> `Read Audit Log for Digest` -> `Filter Unverified Reviewer Rows`, and the same audit read also continues to `Read Applications for Digest` (`executeOnce`). `Build Digest Email` counts `$('Filter Unverified Reviewer Rows').all().length` and adds the sentence only when the count is above zero. Empty `Filter Digest Rows` still means no email.
-
-Wiring assumption, for the architect: the spec says the audit read sits in parallel with `Read Applications for Digest`. I did not give `Build Digest Email` a second input, because that can run the builder twice. I also did not put the unverified filter between the digest rows and the builder, because a zero count would then skip a real digest. The audit read is the first node after `Digest Settings`, with the filter as its first output. `alwaysOutputData` on that read is there so an empty Audit Log still reaches the applications read.
+- `Filter Unlogged Approvals` reads `REQUIRE_VERIFIED_REVIEWER` from $`Config`. Verified or flag off: `stage: approval`, final, unchanged strings. Unverified with flag on and a new application_id plus status plus normalized reviewed_by signature: `stage: approval_held`, still logged with Phase 7 strings, still eligible for re-evaluation. Unchanged held signature: emits nothing, no Audit Log write, no email item.
+- `Build Applicant Email` forces `send_allowed: false` plus `held_reason: reviewer not yet verified` when the item stage is `approval_held`. Subject and HTML built normally. `Append Approval Rows` untouched, `Update Application Row` untouched.
+- Digest: new `Filter Held Reviewer Rows` node fanned out from `Read Audit Log for Digest`. `Build Digest Email` adds the exact held line and sends when rows, the unverified count, or the held count is above zero. Template gains the `{{HELD_LINE}}` token.
+- Reference scripts and check suites updated to match. Node jsCode re-synced from the reference logic.
 
 ## Checks
 
-Local: settings, approval gate, and notifications suites all pass. I did not run the live approval tests. Tests 1 to 3 write real Audit Log rows, and test 2 sends a real email.
+- `node scripts/approvalGate.check.mjs`: ALL PASS (Phase 7 cases plus 10 new Phase 8 cases).
+- `node scripts/notifications.check.mjs`: ALL PASS (35 assertions, 11 new Phase 8 cases).
+- `node scripts/settings.check.mjs`: ALL PASS, untouched.
+- Every Code node jsCode in both JSONs passes `node --check` inside an async wrapper. Live approval tests not run.
 
 ## What to inspect
 
-Main workflow `NzjcKy4ZouLcH6Sx`, still inactive.
+- Do not re-import either JSON over the live workflows. The live instance has only the main workflow, and a re-import drops the credential ids including the OCR header credential.
+- Live verification steps are in `.pipeline/changes.md` (8 numbered tests). Tests 2 to 6 write real `approval_held` rows, test 5 sends a real applicant email on resolution.
 
-1. `Config` output includes `REQUIRE_VERIFIED_REVIEWER: false`.
-2. `Filter Unlogged Approvals` output: `decision_source`, `detail`, `notes`. Upstream on a miss is `Read Audit Log` plus `Filter Approval Decisions`.
-3. `Append Approval Rows` is the audit write. `Notifications Live?` is `send_allowed`. `Build Applicant Email` should look the same as before.
-4. `Update Application Row` must still say Pending Review.
+---
 
-Digest `zPS4EmUK5HU98MhE`, still inactive. Execute from `Daily 08:00 Digest`.
+# Implementer status after the 2026-11-18 merge
 
-1. `Read Audit Log for Digest` output.
-2. `Filter Unverified Reviewer Rows` item count.
-3. `Build Digest Email`: `unverified_count` and whether `html_body` contains the unrecognized-reviewer sentence.
+Date: 2026-11-18
+From: Grok
+The Phase 7 build report that used to be in this file is superseded. Live ids below replace `NzjcKy4ZouLcH6Sx` and `zPS4EmUK5HU98MhE`.
 
-Use new non-sample application ids. Do not reuse `ocr-fixture-001`, `9f58adc9-79fb-4903-b189-381a9492a7e6`, Jane Doe, or `6a2216be-a340-48d0-9fab-a7eac71972df`. Set `NOTIFICATIONS_LIVE` FALSE for the known-reviewer run and the blank-reviewer run. Set it TRUE only for the one unverified live send, then put it back. Both schedules stay off until you say otherwise.
+## Repo
+
+`main` is `5ab3f23`. `phase6-ocr-fix` is merged and deleted. Phase 7 code is in `main`: `scripts/approvalGate.js`, `scripts/notifications.js`, `scripts/settings.js`, both workflow JSON files, and `docs/phase7_reviewer_identity_spec.md`.
+
+## Live n8n
+
+Main workflow only: `OSGVr45v1kgv3em7`, unpublished, https://lawana-genial-scarlette.ngrok-free.dev/workflow/OSGVr45v1kgv3em7
+
+`OCR Request` has Header Auth `OCR.space` (`9HVuDb8ww0JyFRWd`). Do not re-import the main JSON over this workflow. The digest JSON is not loaded on this instance.
+
+Phase 6 markers checked live: `keepSource: both`, OCR retry 2, `OCR Normalize` reads `json.body` and pairs with `$('Needs OCR?').all(0)`, `Config` folds `REQUIRE_VERIFIED_REVIEWER` and does not read it, `Filter Unlogged Approvals` has the reviewer check, status write is still `Pending Review`.
+
+Local suites passed on 2026-11-18. Live approval tests and the scanned-PDF fixture were not run.
+
+## For the architect
+
+Progress and the ask for the next spec are in `claude.md`. The named sequel is enforcement of `REQUIRE_VERIFIED_REVIEWER`. Do not treat that as built.

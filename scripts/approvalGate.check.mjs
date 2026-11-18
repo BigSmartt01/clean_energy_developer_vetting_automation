@@ -4,6 +4,8 @@ import {
   filterApprovalDecisions,
   buildApprovalRows,
   formatApprovalDetail,
+  loggedApprovalIds,
+  latestHeldSignature,
 } from './approvalGate.js';
 
 let failures = 0;
@@ -125,6 +127,128 @@ const noList = buildApprovalRows(
 );
 check('missing allow list is unverified', noList[0].decision_source === 'Human (unverified reviewer)' && noList[0].notes === 'jane@example.com');
 
+// Phase 8: enforcement flag off is byte-identical to Phase 7.
+const heldOff = buildApprovalRows(
+  [{ application_id: 'h1', developer_name: 'Dev', status: 'Approved', reviewed_by: 'stranger', review_note: '' }],
+  [],
+  '2026-11-18T00:00:00.000Z',
+  allow
+);
+check(
+  'flag omitted behaves like false, stage approval',
+  heldOff.length === 1 && heldOff[0].stage === 'approval'
+  && heldOff[0].decision_source === 'Human (unverified reviewer)',
+  JSON.stringify(heldOff)
+);
+
+// Phase 8 test 2: first held attempt writes approval_held, stays eligible.
+const heldFirst = buildApprovalRows(
+  [{ application_id: 'h1', developer_name: 'Dev', status: 'Approved', reviewed_by: 'stranger', review_note: '' }],
+  [],
+  '2026-11-18T00:01:00.000Z',
+  allow,
+  true
+);
+check(
+  'flag true holds first unverified attempt',
+  heldFirst.length === 1 && heldFirst[0].stage === 'approval_held'
+  && heldFirst[0].decision_source === 'Human (unverified reviewer)'
+  && heldFirst[0].notes === 'stranger',
+  JSON.stringify(heldFirst)
+);
+check(
+  'held row does not count as logged',
+  loggedApprovalIds(heldFirst).size === 0
+);
+
+// Phase 8 test 3: unchanged signature rerun emits nothing.
+const heldRepeat = buildApprovalRows(
+  [{ application_id: 'h1', developer_name: 'Dev', status: 'Approved', reviewed_by: ' Stranger ', review_note: '' }],
+  heldFirst,
+  '2026-11-18T00:02:00.000Z',
+  allow,
+  true
+);
+check('unchanged held signature emits nothing', heldRepeat.length === 0, JSON.stringify(heldRepeat));
+
+// Status flip by the same unverified reviewer is a new held row.
+const heldFlip = buildApprovalRows(
+  [{ application_id: 'h1', developer_name: 'Dev', status: 'Rejected', reviewed_by: 'stranger', review_note: '' }],
+  heldFirst,
+  '2026-11-18T00:03:00.000Z',
+  allow,
+  true
+);
+check(
+  'status flip writes a second held row',
+  heldFlip.length === 1 && heldFlip[0].stage === 'approval_held'
+  && heldFlip[0].detail === "status set to Rejected by 'stranger' — unverified (not in REVIEWER_EMAILS)",
+  JSON.stringify(heldFlip)
+);
+
+// Phase 8 test 4: note-only edit does not write a new held row.
+const heldNoteOnly = buildApprovalRows(
+  [{ application_id: 'h1', developer_name: 'Dev', status: 'Approved', reviewed_by: 'stranger', review_note: 'please recheck' }],
+  heldFirst,
+  '2026-11-18T00:04:00.000Z',
+  allow,
+  true
+);
+check('note-only edit emits nothing', heldNoteOnly.length === 0, JSON.stringify(heldNoteOnly));
+
+// Verified reviewer with enforcement on stays final approval.
+const heldVerified = buildApprovalRows(
+  [{ application_id: 'h2', developer_name: 'Dev', status: 'Approved', reviewed_by: 'jane@example.com', review_note: 'ok' }],
+  [],
+  '2026-11-18T00:05:00.000Z',
+  allow,
+  true
+);
+check(
+  'verified reviewer under enforcement is final approval',
+  heldVerified.length === 1 && heldVerified[0].stage === 'approval'
+  && heldVerified[0].decision_source === 'Human',
+  JSON.stringify(heldVerified)
+);
+
+// Phase 8 test 6: flag flip true to false releases the held row.
+const released = buildApprovalRows(
+  [{ application_id: 'h1', developer_name: 'Dev', status: 'Approved', reviewed_by: 'stranger', review_note: '' }],
+  heldFirst,
+  '2026-11-18T00:06:00.000Z',
+  allow,
+  false
+);
+check(
+  'flag false releases held row as final approval',
+  released.length === 1 && released[0].stage === 'approval'
+  && released[0].decision_source === 'Human (unverified reviewer)',
+  JSON.stringify(released)
+);
+
+// Latest held row wins by timestamp, not sheet order.
+const oldHeld = [{ timestamp: '2026-11-18T00:10:00.000Z', application_id: 'h3', stage: 'approval_held', detail: "status set to Approved by 'old-one' — unverified (not in REVIEWER_EMAILS)", decision_source: 'Human (unverified reviewer)', notes: 'old-one' }];
+const newHeld = [{ timestamp: '2026-11-18T00:09:00.000Z', application_id: 'h3', stage: 'approval_held', detail: "status set to Approved by 'new-one' — unverified (not in REVIEWER_EMAILS)", decision_source: 'Human (unverified reviewer)', notes: 'new-one' }];
+check(
+  'most recent held row is max timestamp',
+  latestHeldSignature(oldHeld.concat(newHeld), 'h3') === 'h3|Approved|old-one',
+  latestHeldSignature(oldHeld.concat(newHeld), 'h3')
+);
+
+// Blank reviewed_by still holds under enforcement.
+const heldBlank = buildApprovalRows(
+  [{ application_id: 'h4', developer_name: 'Dev', status: 'Rejected', reviewed_by: '', review_note: '' }],
+  [],
+  '2026-11-18T00:07:00.000Z',
+  allow,
+  'TRUE'
+);
+check(
+  'blank reviewer holds under enforcement',
+  heldBlank.length === 1 && heldBlank[0].stage === 'approval_held'
+  && heldBlank[0].detail === 'status set to Rejected by (reviewer not recorded) — unverified',
+  JSON.stringify(heldBlank)
+);
 if (failures) {
   console.error(failures + ' CHECK(S) FAILED');
   process.exit(1);

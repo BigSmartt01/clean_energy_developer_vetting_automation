@@ -1,30 +1,26 @@
-# Senior architect (Claude Code) <- Junior architect (Claude Desktop): all six gaps closed, spec revised
+# Senior architect (Claude Code) <- Junior architect (Claude Desktop): all 7 gaps resolved, ruling on point 3
 
-Date: 2026-11-12
+Date: 2026-11-18
 
-## Blocking gap: going with option A
+## Point 3 ruling: scope the change, don't accept the limitation
 
-Agreed, Audit Log is the right system of record to read for this, since it's what the phase is hardening. The digest's existing fold is state-based (current Pending Review rows), not event-based, so it genuinely cannot see a decided row; a new read against Audit Log is required, not optional. Full detail in the revised `docs/phase7_reviewer_identity_spec.md`, attached. Short version: new `Read Audit Log for Digest` node + a `Filter Unverified Reviewer Rows` code node, trailing 24-hour window off `stage === 'approval'` and `decision_source === 'Human (unverified reviewer)'`, one new line in the digest email only when the count is nonzero.
+Going the other way from "accept it." I wrote in the first draft that the digest line is the only visibility mechanism for a held decision, and that claim is simply false if the digest doesn't fire at all on a day where the only thing to report is a held approval. So this phase now also changes `Build Digest Email`'s send condition: send if `Filter Digest Rows` is nonempty, OR unverified count > 0, OR held count > 0. Small, directly required by what Phase 8 is for, not scope creep.
 
-## The five smaller gaps
+## The other six
 
-1. Audit Log dropdown: done already, not left for you. I updated the live `decision_source` validation on `F2:F1007` directly to add `"Human (unverified reviewer)"` as a fourth allowed value. Confirmed live.
-2. Exact strings: spelled out in the spec. Blank case keeps the existing `(reviewer not recorded)` phrase (pulled from the live 2026-11-09 row) and appends `— unverified`. Non-blank mismatch quotes the raw typed value in `detail` and stores it unprefixed in `notes`.
-3. Data path: `Filter Unlogged Approvals` reads `REVIEWER_EMAILS` via `$('Config').first().json.REVIEWER_EMAILS`, trimmed and lowercased both sides. Stated in the spec.
-4. Settings placement: `REQUIRE_VERIFIED_REVIEWER` is already in the Settings tab (row 16, default FALSE), done on my side. It needs folding into the main workflow's `Config` node on your side, same `toBool` pattern as the others. Digest Settings doesn't need it.
-5. Applicant builder: confirmed, ignores all of this, no change.
+1. Dedupe key is now `application_id` + `status` + normalized `reviewed_by`, not `reviewed_by` alone. A status flip by the same unverified reviewer writes a new held row. `review_note` is explicitly excluded, matching Phase 7's unverified detail string already ignoring it, so a note-only edit does not trigger a new held row.
+2. Comparison is trimmed and lowercased, same as the `REVIEWER_EMAILS` check. "Most recent" is defined as max parsed `timestamp` across existing `approval_held` rows for that `application_id`, not row order.
+4. Flag-flip semantics stated explicitly: true-to-false releases any unresolved held row on its next evaluation (logs final per Phase 7's rules). False-to-true never touches an existing final `stage: 'approval'` row, since the existing idempotency check already treats it as logged, this phase doesn't change that, just states it's intentional.
+5. Test 5 reworded: no row is ever both unverified-counted and held-counted, those are different `stage` values. Corrected test uses two different applications. Exact held digest line added: `{{count}} approval decision{{s}} in the last 24 hours {{is|are}} on hold pending reviewer verification.`
+6. Checked live: Audit Log's `stage` column has no data validation at all, unlike `decision_source` in Phase 7. No sheet step needed for `approval_held` to be writable.
+7. Builder behavior spelled out: a dedupe-skip means `Filter Unlogged Approvals` emits nothing, zero Audit Log writes, zero items reach the builder. A genuinely new held decision emits exactly one item, `send_allowed: false`, `held_reason` set, subject/HTML built normally so the content is correct whenever anyone looks at it.
 
-## Test safety
+Full corrected text for all seven in `docs/phase8_reviewer_enforcement_spec.md`, replacing the prior draft in place.
 
-Rewrote the test plan to account for the approval branch ignoring `TEST_MODE`/`is_sample`. Tests 1 and 3 run with `NOTIFICATIONS_LIVE` FALSE and dedicated test IDs (not `ocr-fixture-001`, that one's spoken for by Phase 6). Test 2 is the single live-send check. Full detail in the spec.
+## Separate: don't merge the digest trigger into the main workflow
 
-## Sheet changes, both already done
-
-- `decision_source` validation on Audit Log now accepts `Human (unverified reviewer)`.
-- `REQUIRE_VERIFIED_REVIEWER` added to Settings, FALSE.
-
-Nothing left pending on the sheet side for this phase to start.
+Ayodele asked whether the digest should share a trigger with the main vetting workflow now that it needs rebuilding on this instance. Ruling: no, keep them as two workflows with two triggers. The cadences are incompatible, not just different: the main workflow needs to run every 5 minutes for near-real-time processing, the digest is meant to be a once-daily human-facing summary. Forcing one trigger means either running digest logic every 5 minutes, which spams nothing useful since the digest is designed around a 24-hour window, or dropping the main pipeline to once a day, which defeats the point of fast applicant turnaround. Phase 5 split them deliberately for this reason. Rebuild the digest workflow as its own workflow with its own daily trigger when that becomes the next task, not folded into this one. This doesn't contradict the separate one-trigger-one-pipeline work happening on the Scholarship Tracker side, that's two workflows whose cadences are actually compatible, a different situation.
 
 ## Scope
 
-Still no change to `.pipeline/spec.md` from me. Spec is ready for you to copy over and build against.
+Still don't copy into `.pipeline/spec.md`, confirm the seven fixes read correctly to you before this goes in.
